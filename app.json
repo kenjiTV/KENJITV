@@ -3,7 +3,7 @@
     "name": "KenjiTV",
     "slug": "kenjitv",
     "owner": "kenjiih724s-team",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "dark",
@@ -17,6 +17,7 @@
       "bundleIdentifier": "com.kenjitv.app"
     },
     "android": {
+      "versionCode": 2
       "package": "com.kenjitv.app",
       "adaptiveIcon": {
         "foregroundImage": "./adaptive-icon.png",
