@@ -1,0 +1,17 @@
+name: Get EAS Project ID
+on: workflow_dispatch
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run EAS init
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npm install -g eas-cli
+          eas init --account kenjiih724s-team --non-interactive --force
+          cat app.json
