@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -36,6 +36,7 @@ const INITIAL_ADDONS = [
     url: 'https://kenjistream.addon/manifest.json',
     enabled: true,
     version: '2.4.0',
+    catalogs: [],
   },
   {
     id: 'cinemeta',
@@ -45,6 +46,10 @@ const INITIAL_ADDONS = [
     url: 'https://v3-cinemeta.strem.io/manifest.json',
     enabled: true,
     version: '1.8.2',
+    catalogs: [
+      { type: 'movie', id: 'top' },
+      { type: 'series', id: 'top' },
+    ],
   },
   {
     id: 'opensubs',
@@ -54,6 +59,7 @@ const INITIAL_ADDONS = [
     url: 'https://opensubs.addon/manifest.json',
     enabled: true,
     version: '3.1.0',
+    catalogs: [],
   },
   {
     id: 'livetv',
@@ -63,6 +69,7 @@ const INITIAL_ADDONS = [
     url: 'https://kenjilive.addon/manifest.json',
     enabled: false,
     version: '1.2.5',
+    catalogs: [],
   },
 ];
 
@@ -207,7 +214,7 @@ const INITIAL_CATALOG = [
     poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=600&q=80',
     backdrop: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1000&q=80',
     description:
-      'Un apagón global deja a una ciudad aislada; solo un equipo de mantenimiento puede evitar el colapso.',
+      'Un apagon global deja a una ciudad aislada; solo un equipo de mantenimiento puede evitar el colapso.',
     streams: [
       {
         id: 's8',
@@ -230,6 +237,26 @@ function detectAddonType(resources, fallbackType) {
   if (names.includes('subtitles')) return 'Subtitulos';
   if (names.includes('catalog')) return 'Catalogo';
   return fallbackType;
+}
+
+function buildCatalogUrlsFromAddon(addon) {
+  const base = addon.url.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '');
+  const candidates = [
+    `${base}/catalog/movie/top.json`,
+    `${base}/catalog/movie/tmdb.json`,
+    `${base}/catalog/series/top.json`,
+    `${base}/catalog/series/tmdb.json`,
+  ];
+
+  if (Array.isArray(addon.catalogs)) {
+    addon.catalogs.forEach((cat) => {
+      if (cat && cat.type && cat.id) {
+        candidates.unshift(`${base}/catalog/${cat.type}/${cat.id}.json`);
+      }
+    });
+  }
+
+  return [...new Set(candidates)];
 }
 
 function PosterCard({ item, onPress, onToggleLib, inLib, compact = false }) {
@@ -361,18 +388,128 @@ export default function App() {
     AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog)).catch(() => {});
   }, [remoteCatalog, isLoaded]);
 
-  const showToast = (message) => {
+  const showToast = useCallback((message) => {
     setToast(message);
     setTimeout(() => setToast(null), 2600);
-  };
+  }, []);
 
-  const activeAddonsCount = addons.filter((a) => a.enabled).length;
+  const activeAddonsCount = useMemo(
+    () => addons.filter((a) => a.enabled).length,
+    [addons]
+  );
+
+  const syncCatalogAddons = useCallback(
+    async (silent = false) => {
+      const enabledAddons = addons.filter(
+        (a) =>
+          a.enabled &&
+          (a.type === 'Catalogo' ||
+            a.type === 'Streams' ||
+            (Array.isArray(a.catalogs) && a.catalogs.length > 0))
+      );
+
+      if (enabledAddons.length === 0) {
+        if (!silent) showToast('Activa un addon para cargar peliculas');
+        return;
+      }
+
+      setIsSyncing(true);
+      const collected = [];
+      const seenIds = new Set();
+
+      for (const addon of enabledAddons) {
+        const urls = buildCatalogUrlsFromAddon(addon);
+
+        for (const catalogUrl of urls) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 6000);
+            const res = await fetch(catalogUrl, { signal: controller.signal });
+            clearTimeout(timer);
+
+            if (!res.ok) continue;
+            const data = await res.json();
+            const rawList =
+              (Array.isArray(data?.metas) && data.metas) ||
+              (Array.isArray(data?.items) && data.items) ||
+              (Array.isArray(data?.catalog) && data.catalog) ||
+              [];
+
+            if (rawList.length === 0) continue;
+
+            rawList.slice(0, 15).forEach((m, idx) => {
+              const rawId = String(m.id || m.imdb_id || `${addon.id}-${idx}`);
+              const uniqueId = `addon-${addon.id}-${rawId}`;
+              if (seenIds.has(uniqueId)) return;
+              seenIds.add(uniqueId);
+
+              const isSeries = m.type === 'series' || catalogUrl.includes('/series/');
+              collected.push({
+                id: uniqueId,
+                sourceAddonId: addon.id,
+                title: m.name || m.title || 'Titulo de addon',
+                year: String(m.releaseInfo || m.year || '2026').slice(0, 4),
+                type: isSeries ? 'Serie' : 'Pelicula',
+                rating: String(m.imdbRating || m.rating || '8.5'),
+                duration: isSeries ? 'Serie' : 'Pelicula',
+                genre: Array.isArray(m.genres) && m.genres[0] ? m.genres[0] : addon.name,
+                color: '#172554',
+                accent: '#38bdf8',
+                poster: m.poster || m.image || null,
+                backdrop: m.background || m.backdrop || m.poster || null,
+                description: m.description || `Catalogo de ${addon.name}.`,
+                streams:
+                  Array.isArray(m.streams) && m.streams.length > 0
+                    ? m.streams.map((s, sIdx) => ({
+                        id: `st-${uniqueId}-${sIdx}`,
+                        addonId: addon.id,
+                        label: s.title || s.name || 'Stream del addon',
+                        size: s.size || 'Auto',
+                        speed: 'Addon',
+                        url: s.url || null,
+                      }))
+                    : [
+                        {
+                          id: `st-${uniqueId}-default`,
+                          addonId: addon.id,
+                          label: `Abrir en ${addon.name}`,
+                          size: 'Auto',
+                          speed: 'Remoto',
+                          url: m.url || null,
+                        },
+                      ],
+              });
+            });
+          } catch {
+            // Continua con la siguiente ruta candidata
+          }
+        }
+      }
+
+      setIsSyncing(false);
+
+      if (collected.length > 0) {
+        setRemoteCatalog(collected);
+        if (!silent) showToast(`${collected.length} peliculas/series cargadas`);
+      } else if (!silent) {
+        showToast('El addon no expuso catalog/*.json valido');
+      }
+    },
+    [addons, showToast]
+  );
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    syncCatalogAddons(true);
+  }, [isLoaded, activeAddonsCount, syncCatalogAddons]);
 
   const combinedCatalog = useMemo(() => {
     const map = new Map();
-    INITIAL_CATALOG.forEach((item) => map.set(item.id, item));
     remoteCatalog.forEach((item) => {
       if (item && item.id && !map.has(item.id)) map.set(item.id, item);
+    });
+    INITIAL_CATALOG.forEach((item) => {
+      if (!map.has(item.id)) map.set(item.id, item);
     });
     return Array.from(map.values());
   }, [remoteCatalog]);
@@ -461,66 +598,6 @@ export default function App() {
     });
   };
 
-  const syncCatalogAddons = async () => {
-    const catalogAddons = addons.filter((a) => a.enabled && a.type === 'Catalogo');
-    if (catalogAddons.length === 0) {
-      showToast('Activa un addon de Catalogo primero');
-      return;
-    }
-    setIsSyncing(true);
-    const collected = [];
-
-    for (const addon of catalogAddons) {
-      const base = addon.url.replace(/\/manifest\.json$/i, '');
-      const catalogUrl = `${base}/catalog/movie/top.json`;
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch(catalogUrl, { signal: controller.signal });
-        clearTimeout(timer);
-        if (res.ok) {
-          const data = await res.json();
-          const metas = Array.isArray(data && data.metas) ? data.metas.slice(0, 8) : [];
-          metas.forEach((m, idx) => {
-            collected.push({
-              id: `rem-${m.id || idx}`,
-              title: m.name || 'Titulo remoto',
-              year: String(m.releaseInfo || '2026').slice(0, 4),
-              type: m.type === 'series' ? 'Serie' : 'Pelicula',
-              rating: m.imdbRating || '8.5',
-              duration: 'Catalogo',
-              genre: Array.isArray(m.genres) && m.genres[0] ? m.genres[0] : 'Streaming',
-              color: '#172554',
-              accent: '#38bdf8',
-              poster: m.poster || null,
-              backdrop: m.background || m.poster || null,
-              description: m.description || `Importado desde ${addon.name}.`,
-              streams: [
-                {
-                  id: `rem-s-${idx}`,
-                  addonId: 'torrentio',
-                  label: 'Buscar fuente en addons activos',
-                  size: 'Auto',
-                  speed: 'Remoto',
-                },
-              ],
-            });
-          });
-        }
-      } catch {
-        // Ignora errores de red
-      }
-    }
-
-    setIsSyncing(false);
-    if (collected.length > 0) {
-      setRemoteCatalog(collected);
-      showToast(`${collected.length} titulos con caratula sincronizados`);
-    } else {
-      showToast('Sin titulos nuevos (mostrando catalogo)');
-    }
-  };
-
   const handleInstallAddonUrl = async () => {
     setUrlError('');
     setUrlSuccess('');
@@ -562,12 +639,19 @@ export default function App() {
 
     const newAddon = {
       id: (manifestData && manifestData.id) || `custom-${Date.now()}`,
-      name: addonName.trim() || (manifestData && manifestData.name) || fallbackName || 'Addon Personalizado',
+      name:
+        addonName.trim() ||
+        (manifestData && manifestData.name) ||
+        fallbackName ||
+        'Addon Personalizado',
       type: detectAddonType(manifestData && manifestData.resources, addonType),
-      description: (manifestData && manifestData.description) || 'Addon anadido manualmente via URL.',
+      description:
+        (manifestData && manifestData.description) ||
+        'Addon anadido manualmente via URL.',
       url: trimmedUrl,
       enabled: true,
       version: (manifestData && manifestData.version) || '1.0.0',
+      catalogs: Array.isArray(manifestData?.catalogs) ? manifestData.catalogs : [],
     };
 
     setAddons((prev) => [newAddon, ...prev]);
@@ -579,7 +663,11 @@ export default function App() {
 
   const getAvailableStreams = (item) => {
     const enabledIds = new Set(addons.filter((a) => a.enabled).map((a) => a.id));
-    return (item.streams || []).filter((s) => enabledIds.has(s.addonId));
+    const streams = item.streams || [];
+    if (String(item.id).startsWith('addon-')) {
+      return streams.filter((s) => !s.addonId || enabledIds.has(s.addonId));
+    }
+    return streams.filter((s) => enabledIds.has(s.addonId));
   };
 
   const openExternalStream = async (stream) => {
@@ -603,7 +691,11 @@ export default function App() {
       <View style={styles.header}>
         <KenjiLogo small />
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.syncPill} onPress={syncCatalogAddons} disabled={isSyncing}>
+          <TouchableOpacity
+            style={styles.syncPill}
+            onPress={() => syncCatalogAddons(false)}
+            disabled={isSyncing}
+          >
             {isSyncing ? (
               <ActivityIndicator size="small" color="#38bdf8" />
             ) : (
@@ -733,7 +825,7 @@ export default function App() {
             {!searchQuery && selectedType === 'Todos' ? (
               <>
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionTitle}>Peliculas</Text>
+                  <Text style={styles.sectionTitle}>Peliculas ({moviesList.length})</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     {moviesList.map((item) => (
                       <PosterCard
@@ -749,7 +841,7 @@ export default function App() {
                 </View>
 
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionTitle}>Series & Anime</Text>
+                  <Text style={styles.sectionTitle}>Series & Anime ({seriesList.length})</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     {seriesList.map((item) => (
                       <PosterCard
@@ -765,7 +857,7 @@ export default function App() {
                 </View>
 
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionTitle}>TV en Vivo</Text>
+                  <Text style={styles.sectionTitle}>TV en Vivo ({liveList.length})</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     {liveList.map((item) => (
                       <PosterCard
@@ -884,7 +976,7 @@ export default function App() {
             <View style={styles.settingsCard}>
               <KenjiLogo />
               <Text style={[styles.addonDesc, { marginTop: 8 }]}>
-                Version 1.4.2 • {activeAddonsCount}/{addons.length} addons activos • {history.length} en historial
+                Version 1.4.3 • {activeAddonsCount}/{addons.length} addons activos • {remoteCatalog.length} remotos
               </Text>
               <View style={styles.chipsRow}>
                 <TouchableOpacity style={styles.secondaryBtn} onPress={resetAddonsToDefault}>
