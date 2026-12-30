@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet } from 'react-native';
 
-const KENJI_LOGO = require('./assets/kenjitv-logo.png');
+const KENJI_LOGO = require('./kenjitv-logo.png');
 
 export default function KenjiLogo({ small = false }) {
   return (
