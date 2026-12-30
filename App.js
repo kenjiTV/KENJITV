@@ -12,6 +12,7 @@ import {
   SafeAreaView,
   Platform,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,6 +20,11 @@ import KenjiLogo from './KenjiLogo';
 
 const ADDONS_KEY = '@kenjitv_addons_v1';
 const LIBRARY_KEY = '@kenjitv_library_v1';
+const HISTORY_KEY = '@kenjitv_history_v1';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v1';
+
+const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
+const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
 
 const INITIAL_ADDONS = [
   {
@@ -35,7 +41,7 @@ const INITIAL_ADDONS = [
     name: 'CineCatalog ES',
     type: 'Catalogo',
     description: 'Metadatos, sinopsis y posters actualizados en espanol.',
-    url: 'https://cinecatalog.addon/manifest.json',
+    url: 'https://v3-cinemeta.strem.io/manifest.json',
     enabled: true,
     version: '1.8.2',
   },
@@ -73,8 +79,22 @@ const INITIAL_CATALOG = [
     description:
       'En una metropolis sumergida en luces de neon, un piloto descubre una senal oculta en la red de satelites.',
     streams: [
-      { id: 's1', addonId: 'torrentio', label: '4K HDR • Latino / Original', size: '6.4 GB', speed: 'Rapido' },
-      { id: 's2', addonId: 'torrentio', label: '1080p Full HD • Sub Espanol', size: '2.1 GB', speed: 'Muy rapido' },
+      {
+        id: 's1',
+        addonId: 'torrentio',
+        label: '4K HDR • Latino / Original',
+        size: '6.4 GB',
+        speed: 'Rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+      },
+      {
+        id: 's2',
+        addonId: 'torrentio',
+        label: '1080p Full HD • Sub Espanol',
+        size: '2.1 GB',
+        speed: 'Muy rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+      },
     ],
   },
   {
@@ -90,7 +110,14 @@ const INITIAL_CATALOG = [
     description:
       'Dos jovenes programadores crean una app capaz de predecir el futuro de la ciudad durante 24 horas.',
     streams: [
-      { id: 's3', addonId: 'torrentio', label: '1080p WEB-DL • Audio Dual', size: '1.1 GB', speed: 'Muy rapido' },
+      {
+        id: 's3',
+        addonId: 'torrentio',
+        label: '1080p WEB-DL • Audio Dual',
+        size: '1.1 GB',
+        speed: 'Muy rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+      },
       { id: 's4', addonId: 'opensubs', label: 'Subtitulos ES-LA incluidos', size: 'Auto', speed: 'Instantaneo' },
     ],
   },
@@ -107,7 +134,14 @@ const INITIAL_CATALOG = [
     description:
       'Una ingeniera de radio intercepta una transmision de rescate desde una estacion abandonada en el Artico.',
     streams: [
-      { id: 's5', addonId: 'torrentio', label: '4K Dolby • Espanol', size: '5.8 GB', speed: 'Rapido' },
+      {
+        id: 's5',
+        addonId: 'torrentio',
+        label: '4K Dolby • Espanol',
+        size: '5.8 GB',
+        speed: 'Rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      },
     ],
   },
   {
@@ -128,8 +162,6 @@ const INITIAL_CATALOG = [
   },
 ];
 
-const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
-
 function detectAddonType(resources, fallbackType) {
   if (!Array.isArray(resources)) return fallbackType;
   const names = resources
@@ -145,38 +177,53 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('inicio');
   const [addons, setAddons] = useState(INITIAL_ADDONS);
   const [libraryIds, setLibraryIds] = useState(['1', '2']);
+  const [history, setHistory] = useState([]);
+  const [remoteCatalog, setRemoteCatalog] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  const [selectedType, setSelectedType] = useState('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
   const [playerStream, setPlayerStream] = useState(null);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [progress, setProgress] = useState(0.28);
   const [toast, setToast] = useState(null);
 
   const [addonUrl, setAddonUrl] = useState('');
   const [addonName, setAddonName] = useState('');
   const [addonType, setAddonType] = useState('Streams');
   const [isInstalling, setIsInstalling] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [urlError, setUrlError] = useState('');
   const [urlSuccess, setUrlSuccess] = useState('');
 
   useEffect(() => {
     const loadSavedData = async () => {
       try {
-        const [savedAddons, savedLibrary] = await Promise.all([
+        const [savedAddons, savedLibrary, savedHistory, savedRemote] = await Promise.all([
           AsyncStorage.getItem(ADDONS_KEY),
           AsyncStorage.getItem(LIBRARY_KEY),
+          AsyncStorage.getItem(HISTORY_KEY),
+          AsyncStorage.getItem(REMOTE_CATALOG_KEY),
         ]);
         if (savedAddons) {
           const parsed = JSON.parse(savedAddons);
-          if (Array.isArray(parsed)) setAddons(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) setAddons(parsed);
         }
         if (savedLibrary) {
           const parsedLib = JSON.parse(savedLibrary);
           if (Array.isArray(parsedLib)) setLibraryIds(parsedLib);
         }
-      } catch (err) {
-        console.log('Error cargando AsyncStorage:', err);
+        if (savedHistory) {
+          const parsedHist = JSON.parse(savedHistory);
+          if (Array.isArray(parsedHist)) setHistory(parsedHist);
+        }
+        if (savedRemote) {
+          const parsedRemote = JSON.parse(savedRemote);
+          if (Array.isArray(parsedRemote)) setRemoteCatalog(parsedRemote);
+        }
+      } catch {
+        // Fallback silencioso a estado inicial
       } finally {
         setIsLoaded(true);
       }
@@ -194,24 +241,48 @@ export default function App() {
     AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryIds)).catch(() => {});
   }, [libraryIds, isLoaded]);
 
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {});
+  }, [history, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog)).catch(() => {});
+  }, [remoteCatalog, isLoaded]);
+
   const showToast = (message) => {
     setToast(message);
-    setTimeout(() => setToast(null), 2800);
+    setTimeout(() => setToast(null), 2600);
   };
 
   const activeAddonsCount = addons.filter((a) => a.enabled).length;
 
+  const combinedCatalog = useMemo(() => {
+    const map = new Map();
+    INITIAL_CATALOG.forEach((item) => map.set(item.id, item));
+    remoteCatalog.forEach((item) => {
+      if (item && item.id && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    });
+    return Array.from(map.values());
+  }, [remoteCatalog]);
+
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return INITIAL_CATALOG.filter(
-      (item) =>
+    return combinedCatalog.filter((item) => {
+      const matchesType = selectedType === 'Todos' || item.type === selectedType;
+      const matchesQuery =
+        !q ||
         item.title.toLowerCase().includes(q) ||
         item.genre.toLowerCase().includes(q) ||
-        item.type.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+        item.type.toLowerCase().includes(q);
+      return matchesType && matchesQuery;
+    });
+  }, [combinedCatalog, searchQuery, selectedType]);
 
-  const libraryItems = INITIAL_CATALOG.filter((item) => libraryIds.includes(item.id));
+  const libraryItems = combinedCatalog.filter((item) => libraryIds.includes(item.id));
 
   const toggleAddon = (id) => {
     setAddons((prev) =>
@@ -224,6 +295,24 @@ export default function App() {
     showToast('Addon eliminado');
   };
 
+  const resetAddonsToDefault = () => {
+    setAddons(INITIAL_ADDONS);
+    setUrlError('');
+    setUrlSuccess('');
+    showToast('Addons restaurados');
+  };
+
+  const clearLocalData = async () => {
+    setHistory([]);
+    setRemoteCatalog([]);
+    setLibraryIds(['1', '2']);
+    await Promise.all([
+      AsyncStorage.removeItem(HISTORY_KEY),
+      AsyncStorage.removeItem(REMOTE_CATALOG_KEY),
+    ]).catch(() => {});
+    showToast('Historial y cache limpiados');
+  };
+
   const toggleLibrary = (id) => {
     setLibraryIds((prev) => {
       const exists = prev.includes(id);
@@ -232,20 +321,92 @@ export default function App() {
     });
   };
 
+  const recordHistory = (item, stream, currentProgress = 0.28) => {
+    if (!item) return;
+    setHistory((prev) => {
+      const filtered = prev.filter((h) => h.id !== item.id);
+      return [
+        {
+          id: item.id,
+          title: item.title,
+          type: item.type,
+          color: item.color,
+          streamLabel: stream ? stream.label : 'Stream',
+          progress: currentProgress,
+          updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+        ...filtered,
+      ].slice(0, 12);
+    });
+  };
+
+  const syncCatalogAddons = async () => {
+    const catalogAddons = addons.filter((a) => a.enabled && a.type === 'Catalogo');
+    if (catalogAddons.length === 0) {
+      showToast('Activa un addon de Catalogo primero');
+      return;
+    }
+    setIsSyncing(true);
+    const collected = [];
+
+    for (const addon of catalogAddons) {
+      const base = addon.url.replace(/\/manifest\.json$/i, '');
+      const catalogUrl = `${base}/catalog/movie/top.json`;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(catalogUrl, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const metas = Array.isArray(data && data.metas) ? data.metas.slice(0, 8) : [];
+          metas.forEach((m, idx) => {
+            collected.push({
+              id: `rem-${m.id || idx}`,
+              title: m.name || 'Titulo remoto',
+              year: String(m.releaseInfo || '2026').slice(0, 4),
+              type: m.type === 'series' ? 'Serie' : 'Pelicula',
+              rating: m.imdbRating || '8.5',
+              duration: 'Catalogo',
+              genre: Array.isArray(m.genres) && m.genres[0] ? m.genres[0] : 'Streaming',
+              color: '#172554',
+              accent: '#38bdf8',
+              description: m.description || `Importado desde ${addon.name}.`,
+              streams: [
+                {
+                  id: `rem-s-${idx}`,
+                  addonId: 'torrentio',
+                  label: 'Buscar fuente en addons activos',
+                  size: 'Auto',
+                  speed: 'Remoto',
+                },
+              ],
+            });
+          });
+        }
+      } catch {
+        // Ignora errores de red por addon
+      }
+    }
+
+    setIsSyncing(false);
+    if (collected.length > 0) {
+      setRemoteCatalog(collected);
+      showToast(`${collected.length} titulos sincronizados`);
+    } else {
+      showToast('Sin titulos nuevos (usando catalogo local)');
+    }
+  };
+
   const handleInstallAddonUrl = async () => {
     setUrlError('');
     setUrlSuccess('');
     const trimmedUrl = addonUrl.trim();
 
-    if (!trimmedUrl) {
-      setUrlError('Introduce una URL de manifest.json valida.');
+    if (!trimmedUrl || !/^https?:\/\//i.test(trimmedUrl)) {
+      setUrlError('Introduce una URL valida que empiece por http:// o https://');
       return;
     }
-    if (!/^https?:\/\//i.test(trimmedUrl)) {
-      setUrlError('La URL debe empezar por http:// o https://');
-      return;
-    }
-
     if (addons.some((a) => a.url.toLowerCase() === trimmedUrl.toLowerCase())) {
       setUrlError('Ese addon ya esta instalado.');
       return;
@@ -259,14 +420,11 @@ export default function App() {
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       const response = await fetch(trimmedUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
-
       if (response.ok) {
         const json = await response.json();
-        if (json && (json.name || json.id)) {
-          manifestData = json;
-        }
+        if (json && (json.name || json.id)) manifestData = json;
       }
-    } catch (err) {
+    } catch {
       manifestData = null;
     } finally {
       setIsInstalling(false);
@@ -285,7 +443,7 @@ export default function App() {
       type: detectAddonType(manifestData && manifestData.resources, addonType),
       description:
         (manifestData && manifestData.description) ||
-        'Addon anadido manualmente via URL (sin respuesta del manifest remoto).',
+        'Addon anadido manualmente via URL.',
       url: trimmedUrl,
       enabled: true,
       version: (manifestData && manifestData.version) || '1.0.0',
@@ -294,20 +452,28 @@ export default function App() {
     setAddons((prev) => [newAddon, ...prev]);
     setAddonUrl('');
     setAddonName('');
-
-    if (manifestData) {
-      setUrlSuccess(`Manifest leido: "${newAddon.name}" v${newAddon.version} instalado.`);
-      showToast(`"${newAddon.name}" instalado desde manifest`);
-    } else {
-      setUrlSuccess(`"${newAddon.name}" anadido manualmente.`);
-      showToast(`"${newAddon.name}" anadido`);
-    }
+    setUrlSuccess(`"${newAddon.name}" v${newAddon.version} listo.`);
+    showToast(`"${newAddon.name}" instalado`);
   };
 
   const getAvailableStreams = (item) => {
     const enabledIds = new Set(addons.filter((a) => a.enabled).map((a) => a.id));
-    return item.streams.filter((s) => enabledIds.has(s.addonId));
+    return (item.streams || []).filter((s) => enabledIds.has(s.addonId));
   };
+
+  const openExternalStream = async (stream) => {
+    if (!stream || !stream.url) {
+      showToast('Este stream no tiene enlace directo');
+      return;
+    }
+    try {
+      await Linking.openURL(stream.url);
+    } catch {
+      showToast('No se pudo abrir el enlace externo');
+    }
+  };
+
+  const featuredItem = combinedCatalog[0];
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -315,9 +481,23 @@ export default function App() {
 
       <View style={styles.header}>
         <KenjiLogo small />
-        <View style={styles.headerBadge}>
-          <View style={styles.greenDot} />
-          <Text style={styles.headerBadgeText}>{activeAddonsCount} addons</Text>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={styles.syncPill}
+            onPress={syncCatalogAddons}
+            disabled={isSyncing}
+          >
+            {isSyncing ? (
+              <ActivityIndicator size="small" color="#38bdf8" />
+            ) : (
+              <Ionicons name="sync" size={14} color="#38bdf8" />
+            )}
+            <Text style={styles.syncPillText}>Sync</Text>
+          </TouchableOpacity>
+          <View style={styles.headerBadge}>
+            <View style={styles.greenDot} />
+            <Text style={styles.headerBadgeText}>{activeAddonsCount} addons</Text>
+          </View>
         </View>
       </View>
 
@@ -344,33 +524,85 @@ export default function App() {
               )}
             </View>
 
-            {!searchQuery && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filterScroll}
+            >
+              {CATALOG_TYPES.map((type) => {
+                const active = selectedType === type;
+                return (
+                  <TouchableOpacity
+                    key={type}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    onPress={() => setSelectedType(type)}
+                  >
+                    <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                      {type}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {!searchQuery && selectedType === 'Todos' && featuredItem && (
               <TouchableOpacity
                 style={styles.heroCard}
                 activeOpacity={0.9}
-                onPress={() => setSelectedItem(INITIAL_CATALOG[0])}
+                onPress={() => setSelectedItem(featuredItem)}
               >
                 <View style={styles.heroTag}>
                   <Text style={styles.heroTagText}>DESTACADO 4K</Text>
                 </View>
-                <Text style={styles.heroTitle}>{INITIAL_CATALOG[0].title}</Text>
+                <Text style={styles.heroTitle}>{featuredItem.title}</Text>
                 <Text style={styles.heroMeta}>
-                  {INITIAL_CATALOG[0].year} • {INITIAL_CATALOG[0].genre} • ★ {INITIAL_CATALOG[0].rating}
+                  {featuredItem.year} • {featuredItem.genre} • ★ {featuredItem.rating}
                 </Text>
                 <Text style={styles.heroDesc} numberOfLines={2}>
-                  {INITIAL_CATALOG[0].description}
+                  {featuredItem.description}
                 </Text>
-                <View style={styles.heroActions}>
-                  <View style={styles.playBtn}>
-                    <Ionicons name="play" size={16} color="#fff" />
-                    <Text style={styles.playBtnText}>Ver streams</Text>
-                  </View>
+                <View style={styles.playBtn}>
+                  <Ionicons name="play" size={16} color="#fff" />
+                  <Text style={styles.playBtnText}>Ver streams</Text>
                 </View>
               </TouchableOpacity>
             )}
 
+            {history.length > 0 && !searchQuery && (
+              <View style={styles.historySection}>
+                <Text style={styles.sectionTitle}>Continuar viendo</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {history.slice(0, 5).map((h) => (
+                    <TouchableOpacity
+                      key={h.id}
+                      style={styles.historyCard}
+                      onPress={() => {
+                        const found = combinedCatalog.find((c) => c.id === h.id);
+                        if (found) setSelectedItem(found);
+                      }}
+                    >
+                      <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
+                        <Ionicons name="play-circle" size={26} color="#fff" />
+                      </View>
+                      <Text style={styles.cardTitle} numberOfLines={1}>
+                        {h.title}
+                      </Text>
+                      <View style={styles.miniBar}>
+                        <View
+                          style={[
+                            styles.miniBarFill,
+                            { width: `${Math.round((h.progress || 0.28) * 100)}%` },
+                          ]}
+                        />
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
             <Text style={styles.sectionTitle}>
-              {searchQuery ? 'Resultados de busqueda' : 'Catalogo'}
+              {searchQuery ? 'Resultados de busqueda' : 'Catalogo'} ({filteredCatalog.length})
             </Text>
 
             <View style={styles.grid}>
@@ -379,11 +611,11 @@ export default function App() {
                 return (
                   <TouchableOpacity
                     key={item.id}
-                    style={[styles.card, { borderColor: item.accent + '55' }]}
+                    style={[styles.card, { borderColor: (item.accent || '#ef4444') + '55' }]}
                     activeOpacity={0.85}
                     onPress={() => setSelectedItem(item)}
                   >
-                    <View style={[styles.cardPoster, { backgroundColor: item.color }]}>
+                    <View style={[styles.cardPoster, { backgroundColor: item.color || '#0f172a' }]}>
                       <Ionicons name="film-outline" size={32} color="#ffffff55" />
                       <View style={styles.cardRating}>
                         <Ionicons name="star" size={11} color="#facc15" />
@@ -475,7 +707,7 @@ export default function App() {
                   style={styles.listCard}
                   onPress={() => setSelectedItem(item)}
                 >
-                  <View style={[styles.listThumb, { backgroundColor: item.color }]}>
+                  <View style={[styles.listThumb, { backgroundColor: item.color || '#0f172a' }]}>
                     <Ionicons name="play" size={20} color="#fff" />
                   </View>
                   <View style={styles.listInfo}>
@@ -496,12 +728,20 @@ export default function App() {
         {activeTab === 'ajustes' && (
           <View>
             <View style={styles.settingsCard}>
-              <View style={styles.aboutRow}>
-                <KenjiLogo />
-              </View>
-              <Text style={styles.addonDesc}>
-                Version 1.3.0 • Archivo limpio • {activeAddonsCount} addons activos
+              <KenjiLogo />
+              <Text style={[styles.addonDesc, { marginTop: 8 }]}>
+                Version 1.4.0 • {activeAddonsCount}/{addons.length} addons activos • {history.length} en historial
               </Text>
+              <View style={styles.chipsRow}>
+                <TouchableOpacity style={styles.secondaryBtn} onPress={resetAddonsToDefault}>
+                  <Ionicons name="refresh" size={15} color="#e2e8f0" />
+                  <Text style={styles.secondaryBtnText}>Restaurar addons</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.secondaryBtn} onPress={clearLocalData}>
+                  <Ionicons name="trash-bin-outline" size={15} color="#f87171" />
+                  <Text style={[styles.secondaryBtnText, { color: '#f87171' }]}>Limpiar historial</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.settingsCard}>
@@ -509,9 +749,6 @@ export default function App() {
                 <Ionicons name="link" size={18} color="#ef4444" />
                 <Text style={styles.cardHeading}>Anadir Addon via URL</Text>
               </View>
-              <Text style={styles.addonDesc}>
-                Pega el enlace al archivo manifest.json para leer nombre, version y descripcion.
-              </Text>
 
               <Text style={styles.inputLabel}>URL del Manifest *</Text>
               <TextInput
@@ -552,30 +789,6 @@ export default function App() {
                 })}
               </View>
 
-              <Text style={styles.inputLabel}>Ejemplos rapidos</Text>
-              <View style={styles.chipsRow}>
-                <TouchableOpacity
-                  style={styles.exampleChip}
-                  onPress={() => {
-                    setAddonUrl('https://v3-cinemeta.strem.io/manifest.json');
-                    setAddonName('');
-                    setAddonType('Catalogo');
-                  }}
-                >
-                  <Text style={styles.exampleChipText}>+ Cinemeta (Real)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.exampleChip}
-                  onPress={() => {
-                    setAddonUrl('https://streams4k.kenjitv.app/manifest.json');
-                    setAddonName('Streams 4K');
-                    setAddonType('Streams');
-                  }}
-                >
-                  <Text style={styles.exampleChipText}>+ Streams 4K</Text>
-                </TouchableOpacity>
-              </View>
-
               {urlError ? <Text style={styles.errorText}>{urlError}</Text> : null}
               {urlSuccess ? <Text style={styles.successText}>{urlSuccess}</Text> : null}
 
@@ -591,15 +804,6 @@ export default function App() {
                 )}
                 <Text style={styles.primaryBtnText}>
                   {isInstalling ? 'Leyendo manifest...' : 'Instalar Addon'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() => setActiveTab('addons')}
-              >
-                <Text style={styles.linkBtnText}>
-                  Ver todos los addons ({activeAddonsCount} activos)
                 </Text>
               </TouchableOpacity>
             </View>
@@ -662,31 +866,51 @@ export default function App() {
                 </Text>
                 <Text style={styles.modalDesc}>{selectedItem.description}</Text>
 
-                <Text style={styles.inputLabel}>Streams disponibles segun tus addons</Text>
+                <Text style={styles.inputLabel}>Streams disponibles</Text>
                 {getAvailableStreams(selectedItem).length === 0 ? (
                   <View style={styles.emptyStreams}>
                     <Text style={styles.emptyText}>
-                      No hay streams activos. Activa el addon correspondiente en la pestana Addons.
+                      Activa un addon compatible en la pestana Addons.
                     </Text>
                   </View>
                 ) : (
                   getAvailableStreams(selectedItem).map((s) => (
-                    <TouchableOpacity
-                      key={s.id}
-                      style={styles.streamRow}
-                      onPress={() => {
-                        setPlayerStream(s);
-                        setIsPlaying(true);
-                      }}
-                    >
-                      <View>
+                    <View key={s.id} style={styles.streamRow}>
+                      <TouchableOpacity
+                        style={{ flex: 1 }}
+                        onPress={() => {
+                          setPlayerStream(s);
+                          setIsPlaying(true);
+                          setProgress(0.28);
+                          recordHistory(selectedItem, s, 0.28);
+                        }}
+                      >
                         <Text style={styles.streamLabel}>{s.label}</Text>
                         <Text style={styles.streamMeta}>
                           {s.size} • {s.speed}
                         </Text>
-                      </View>
-                      <Ionicons name="play-circle" size={28} color="#ef4444" />
-                    </TouchableOpacity>
+                      </TouchableOpacity>
+                      {s.url ? (
+                        <TouchableOpacity
+                          style={styles.extBtn}
+                          onPress={() => {
+                            recordHistory(selectedItem, s, 0.5);
+                            openExternalStream(s);
+                          }}
+                        >
+                          <Ionicons name="open-outline" size={18} color="#38bdf8" />
+                        </TouchableOpacity>
+                      ) : null}
+                      <TouchableOpacity
+                        onPress={() => {
+                          setPlayerStream(s);
+                          setIsPlaying(true);
+                          recordHistory(selectedItem, s, 0.28);
+                        }}
+                      >
+                        <Ionicons name="play-circle" size={28} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
                   ))
                 )}
               </>
@@ -722,15 +946,40 @@ export default function App() {
             <Text style={styles.playerStreamLabel}>
               {isPlaying ? 'Reproduciendo' : 'En pausa'} • {playerStream && playerStream.label}
             </Text>
+            {playerStream && playerStream.url ? (
+              <TouchableOpacity
+                style={styles.extPlayerBtn}
+                onPress={() => openExternalStream(playerStream)}
+              >
+                <Ionicons name="open-outline" size={16} color="#fff" />
+                <Text style={styles.playBtnText}>Abrir en reproductor externo</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           <View style={styles.playerFooter}>
             <View style={styles.progressBar}>
-              <View style={styles.progressFill} />
+              <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
             </View>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardMeta}>00:14:32</Text>
-              <Text style={styles.cardMeta}>02:14:00</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  const next = Math.max(0.05, progress - 0.15);
+                  setProgress(next);
+                  recordHistory(selectedItem, playerStream, next);
+                }}
+              >
+                <Text style={styles.cardMeta}>-15%</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  const next = Math.min(1, progress + 0.15);
+                  setProgress(next);
+                  recordHistory(selectedItem, playerStream, next);
+                }}
+              >
+                <Text style={styles.cardMeta}>+15%</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </SafeAreaView>
@@ -755,6 +1004,19 @@ const styles = StyleSheet.create({
     borderBottomColor: '#131829',
     backgroundColor: '#070912',
   },
+  headerRight: { flexDirection: 'row', alignItems: 'center' },
+  syncPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0c4a6e44',
+    borderWidth: 1,
+    borderColor: '#38bdf866',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 99,
+    marginRight: 8,
+  },
+  syncPillText: { color: '#7dd3fc', fontSize: 11, fontWeight: '700', marginLeft: 4 },
   headerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -778,16 +1040,29 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#1e293b',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   searchInput: { flex: 1, color: '#f8fafc', marginLeft: 8, fontSize: 14 },
+  filterScroll: { marginBottom: 16 },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 99,
+    backgroundColor: '#0b0f1b',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    marginRight: 8,
+  },
+  filterChipActive: { backgroundColor: '#ef4444', borderColor: '#ef4444' },
+  filterChipText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
+  filterChipTextActive: { color: '#fff' },
   heroCard: {
     backgroundColor: '#0f1324',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 18,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#ef444455',
+    borderColor: '#ef444466',
   },
   heroTag: {
     alignSelf: 'flex-start',
@@ -801,8 +1076,8 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginBottom: 4 },
   heroMeta: { color: '#94a3b8', fontSize: 12, marginBottom: 8 },
   heroDesc: { color: '#cbd5e1', fontSize: 13, lineHeight: 19, marginBottom: 14 },
-  heroActions: { flexDirection: 'row' },
   playBtn: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ef4444',
@@ -811,19 +1086,44 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   playBtnText: { color: '#fff', fontWeight: '700', marginLeft: 6, fontSize: 13 },
+  historySection: { marginBottom: 18 },
+  historyCard: {
+    width: 145,
+    backgroundColor: '#0b0f1b',
+    borderRadius: 12,
+    padding: 8,
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+  },
+  historyThumb: {
+    height: 74,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  miniBar: {
+    height: 3,
+    backgroundColor: '#1e293b',
+    borderRadius: 2,
+    marginTop: 6,
+    overflow: 'hidden',
+  },
+  miniBarFill: { height: 3, backgroundColor: '#ef4444' },
   sectionTitle: { color: '#f8fafc', fontSize: 18, fontWeight: '700', marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   card: {
     width: '48%',
     backgroundColor: '#0b0f1b',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 8,
     marginBottom: 14,
     borderWidth: 1,
   },
   cardPoster: {
     height: 115,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -927,7 +1227,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
   },
-  aboutRow: { marginBottom: 8 },
   cardHeadingRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   cardHeading: { color: '#f8fafc', fontSize: 16, fontWeight: '700', marginLeft: 8 },
   inputLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600', marginTop: 12, marginBottom: 6 },
@@ -941,7 +1240,7 @@ const styles = StyleSheet.create({
     borderColor: '#1e293b',
     fontSize: 13,
   },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -955,15 +1254,19 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: '#ef444422', borderColor: '#ef4444' },
   chipText: { color: '#94a3b8', fontSize: 12, fontWeight: '600' },
   chipTextActive: { color: '#ef4444' },
-  exampleChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#1e1b4b',
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
     marginRight: 8,
     marginBottom: 6,
   },
-  exampleChipText: { color: '#93c5fd', fontSize: 12, fontWeight: '600' },
+  secondaryBtnText: { color: '#e2e8f0', fontSize: 12, fontWeight: '600', marginLeft: 6 },
   errorText: { color: '#f87171', fontSize: 12, marginTop: 8 },
   successText: { color: '#4ade80', fontSize: 12, marginTop: 8 },
   primaryBtn: {
@@ -976,8 +1279,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14, marginLeft: 8 },
-  linkBtn: { alignItems: 'center', marginTop: 12 },
-  linkBtnText: { color: '#60a5fa', fontSize: 13, fontWeight: '600' },
   toast: {
     position: 'absolute',
     bottom: 72,
@@ -1037,6 +1338,7 @@ const styles = StyleSheet.create({
   },
   streamLabel: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
   streamMeta: { color: '#64748b', fontSize: 11, marginTop: 2 },
+  extBtn: { paddingHorizontal: 10, paddingVertical: 4 },
   playerScreen: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between' },
   playerHeader: {
     flexDirection: 'row',
@@ -1045,7 +1347,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   playerTitle: { color: '#fff', fontSize: 16, fontWeight: '700', flex: 1, marginHorizontal: 12 },
-  playerCenter: { alignItems: 'center', justifyContent: 'center' },
+  playerCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   playerPlayCircle: {
     width: 82,
     height: 82,
@@ -1055,8 +1357,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 14,
   },
-  playerStreamLabel: { color: '#cbd5e1', fontSize: 13 },
+  playerStreamLabel: { color: '#cbd5e1', fontSize: 13, textAlign: 'center' },
+  extPlayerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0284c7',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginTop: 16,
+  },
   playerFooter: { padding: 20 },
-  progressBar: { height: 4, backgroundColor: '#334155', borderRadius: 2, marginBottom: 8 },
-  progressFill: { width: '28%', height: 4, backgroundColor: '#ef4444', borderRadius: 2 },
+  progressBar: { height: 5, backgroundColor: '#334155', borderRadius: 3, marginBottom: 10 },
+  progressFill: { height: 5, backgroundColor: '#ef4444', borderRadius: 3 },
 });
