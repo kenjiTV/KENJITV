@@ -13,6 +13,7 @@ import {
   Platform,
   ActivityIndicator,
   Linking,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,7 +41,7 @@ const INITIAL_ADDONS = [
     id: 'cinemeta',
     name: 'CineCatalog ES',
     type: 'Catalogo',
-    description: 'Metadatos, sinopsis y posters actualizados en espanol.',
+    description: 'Metadatos, sinopsis y posters actualizados.',
     url: 'https://v3-cinemeta.strem.io/manifest.json',
     enabled: true,
     version: '1.8.2',
@@ -76,6 +77,8 @@ const INITIAL_CATALOG = [
     genre: 'Sci-Fi',
     color: '#1e1b4b',
     accent: '#ef4444',
+    poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80',
     description:
       'En una metropolis sumergida en luces de neon, un piloto descubre una senal oculta en la red de satelites.',
     streams: [
@@ -107,6 +110,8 @@ const INITIAL_CATALOG = [
     genre: 'Anime',
     color: '#312e81',
     accent: '#3b82f6',
+    poster: 'https://images.unsplash.com/photo-1542204165-65bf26472b9b?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1000&q=80',
     description:
       'Dos jovenes programadores crean una app capaz de predecir el futuro de la ciudad durante 24 horas.',
     streams: [
@@ -131,6 +136,8 @@ const INITIAL_CATALOG = [
     genre: 'Accion',
     color: '#450a0a',
     accent: '#ef4444',
+    poster: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1000&q=80',
     description:
       'Una ingeniera de radio intercepta una transmision de rescate desde una estacion abandonada en el Artico.',
     streams: [
@@ -154,10 +161,62 @@ const INITIAL_CATALOG = [
     genre: 'Noticias',
     color: '#0f172a',
     accent: '#a855f7',
+    poster: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=1000&q=80',
     description:
       'Transmision continua de tecnologia, cine, estrenos y cultura streaming.',
     streams: [
       { id: 's6', addonId: 'livetv', label: 'HLS 1080p • En Vivo', size: 'Live', speed: 'Baja latencia' },
+    ],
+  },
+  {
+    id: '5',
+    title: 'Sombra en el Arrecife',
+    year: '2026',
+    type: 'Serie',
+    rating: '8.7',
+    duration: '8 episodios',
+    genre: 'Suspenso',
+    color: '#082f49',
+    accent: '#06b6d4',
+    poster: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Una expedicion marina descubre una estructura sumergida que responde a pulsos de sonar.',
+    streams: [
+      {
+        id: 's7',
+        addonId: 'torrentio',
+        label: '4K HDR • Temporada 1',
+        size: '4.2 GB',
+        speed: 'Rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+      },
+    ],
+  },
+  {
+    id: '6',
+    title: 'Reactor Cero',
+    year: '2025',
+    type: 'Pelicula',
+    rating: '8.2',
+    duration: '2h 05m',
+    genre: 'Thriller',
+    color: '#1f2937',
+    accent: '#f97316',
+    poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=600&q=80',
+    backdrop: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Un apagón global deja a una ciudad aislada; solo un equipo de mantenimiento puede evitar el colapso.',
+    streams: [
+      {
+        id: 's8',
+        addonId: 'torrentio',
+        label: '1080p • Audio Latino',
+        size: '2.7 GB',
+        speed: 'Muy rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+      },
     ],
   },
 ];
@@ -171,6 +230,56 @@ function detectAddonType(resources, fallbackType) {
   if (names.includes('subtitles')) return 'Subtitulos';
   if (names.includes('catalog')) return 'Catalogo';
   return fallbackType;
+}
+
+function PosterCard({ item, onPress, onToggleLib, inLib, compact = false }) {
+  const [imgError, setImgError] = useState(false);
+
+  return (
+    <TouchableOpacity
+      style={[
+        compact ? styles.railCard : styles.gridCard,
+        { borderColor: (item.accent || '#ef4444') + '44' },
+      ]}
+      activeOpacity={0.86}
+      onPress={onPress}
+    >
+      <View style={[styles.posterWrap, { backgroundColor: item.color || '#0f172a' }]}>
+        {item.poster && !imgError ? (
+          <Image
+            source={{ uri: item.poster }}
+            style={styles.posterImg}
+            resizeMode="cover"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <View style={styles.posterFallback}>
+            <Ionicons name="film-outline" size={30} color="#ffffff66" />
+          </View>
+        )}
+        <View style={styles.posterShade} />
+        <View style={styles.cardRating}>
+          <Ionicons name="star" size={11} color="#facc15" />
+          <Text style={styles.cardRatingText}>{item.rating}</Text>
+        </View>
+        {onToggleLib && (
+          <TouchableOpacity style={styles.cardFavBtn} onPress={onToggleLib}>
+            <Ionicons
+              name={inLib ? 'bookmark' : 'bookmark-outline'}
+              size={15}
+              color={inLib ? '#ef4444' : '#f8fafc'}
+            />
+          </TouchableOpacity>
+        )}
+      </View>
+      <Text style={styles.cardTitle} numberOfLines={1}>
+        {item.title}
+      </Text>
+      <Text style={styles.cardMeta} numberOfLines={1}>
+        {item.year} • {item.genre}
+      </Text>
+    </TouchableOpacity>
+  );
 }
 
 export default function App() {
@@ -188,6 +297,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0.28);
   const [toast, setToast] = useState(null);
+  const [heroImgError, setHeroImgError] = useState(false);
 
   const [addonUrl, setAddonUrl] = useState('');
   const [addonName, setAddonName] = useState('');
@@ -223,7 +333,7 @@ export default function App() {
           if (Array.isArray(parsedRemote)) setRemoteCatalog(parsedRemote);
         }
       } catch {
-        // Fallback silencioso a estado inicial
+        // Fallback silencioso
       } finally {
         setIsLoaded(true);
       }
@@ -262,12 +372,23 @@ export default function App() {
     const map = new Map();
     INITIAL_CATALOG.forEach((item) => map.set(item.id, item));
     remoteCatalog.forEach((item) => {
-      if (item && item.id && !map.has(item.id)) {
-        map.set(item.id, item);
-      }
+      if (item && item.id && !map.has(item.id)) map.set(item.id, item);
     });
     return Array.from(map.values());
   }, [remoteCatalog]);
+
+  const moviesList = useMemo(
+    () => combinedCatalog.filter((i) => i.type === 'Pelicula'),
+    [combinedCatalog]
+  );
+  const seriesList = useMemo(
+    () => combinedCatalog.filter((i) => i.type === 'Serie'),
+    [combinedCatalog]
+  );
+  const liveList = useMemo(
+    () => combinedCatalog.filter((i) => i.type === 'TV en Vivo'),
+    [combinedCatalog]
+  );
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -331,9 +452,9 @@ export default function App() {
           title: item.title,
           type: item.type,
           color: item.color,
+          poster: item.poster,
           streamLabel: stream ? stream.label : 'Stream',
           progress: currentProgress,
-          updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
         ...filtered,
       ].slice(0, 12);
@@ -371,6 +492,8 @@ export default function App() {
               genre: Array.isArray(m.genres) && m.genres[0] ? m.genres[0] : 'Streaming',
               color: '#172554',
               accent: '#38bdf8',
+              poster: m.poster || null,
+              backdrop: m.background || m.poster || null,
               description: m.description || `Importado desde ${addon.name}.`,
               streams: [
                 {
@@ -385,16 +508,16 @@ export default function App() {
           });
         }
       } catch {
-        // Ignora errores de red por addon
+        // Ignora errores de red
       }
     }
 
     setIsSyncing(false);
     if (collected.length > 0) {
       setRemoteCatalog(collected);
-      showToast(`${collected.length} titulos sincronizados`);
+      showToast(`${collected.length} titulos con caratula sincronizados`);
     } else {
-      showToast('Sin titulos nuevos (usando catalogo local)');
+      showToast('Sin titulos nuevos (mostrando catalogo)');
     }
   };
 
@@ -441,9 +564,7 @@ export default function App() {
       id: (manifestData && manifestData.id) || `custom-${Date.now()}`,
       name: addonName.trim() || (manifestData && manifestData.name) || fallbackName || 'Addon Personalizado',
       type: detectAddonType(manifestData && manifestData.resources, addonType),
-      description:
-        (manifestData && manifestData.description) ||
-        'Addon anadido manualmente via URL.',
+      description: (manifestData && manifestData.description) || 'Addon anadido manualmente via URL.',
       url: trimmedUrl,
       enabled: true,
       version: (manifestData && manifestData.version) || '1.0.0',
@@ -482,11 +603,7 @@ export default function App() {
       <View style={styles.header}>
         <KenjiLogo small />
         <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={styles.syncPill}
-            onPress={syncCatalogAddons}
-            disabled={isSyncing}
-          >
+          <TouchableOpacity style={styles.syncPill} onPress={syncCatalogAddons} disabled={isSyncing}>
             {isSyncing ? (
               <ActivityIndicator size="small" color="#38bdf8" />
             ) : (
@@ -524,11 +641,7 @@ export default function App() {
               )}
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filterScroll}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
               {CATALOG_TYPES.map((type) => {
                 const active = selectedType === type;
                 return (
@@ -548,31 +661,42 @@ export default function App() {
             {!searchQuery && selectedType === 'Todos' && featuredItem && (
               <TouchableOpacity
                 style={styles.heroCard}
-                activeOpacity={0.9}
+                activeOpacity={0.92}
                 onPress={() => setSelectedItem(featuredItem)}
               >
-                <View style={styles.heroTag}>
-                  <Text style={styles.heroTagText}>DESTACADO 4K</Text>
-                </View>
-                <Text style={styles.heroTitle}>{featuredItem.title}</Text>
-                <Text style={styles.heroMeta}>
-                  {featuredItem.year} • {featuredItem.genre} • ★ {featuredItem.rating}
-                </Text>
-                <Text style={styles.heroDesc} numberOfLines={2}>
-                  {featuredItem.description}
-                </Text>
-                <View style={styles.playBtn}>
-                  <Ionicons name="play" size={16} color="#fff" />
-                  <Text style={styles.playBtnText}>Ver streams</Text>
+                {featuredItem.backdrop && !heroImgError && (
+                  <Image
+                    source={{ uri: featuredItem.backdrop }}
+                    style={styles.heroBackdrop}
+                    resizeMode="cover"
+                    onError={() => setHeroImgError(true)}
+                  />
+                )}
+                <View style={styles.heroOverlay} />
+                <View style={styles.heroContent}>
+                  <View style={styles.heroTag}>
+                    <Text style={styles.heroTagText}>DESTACADO 4K</Text>
+                  </View>
+                  <Text style={styles.heroTitle}>{featuredItem.title}</Text>
+                  <Text style={styles.heroMeta}>
+                    {featuredItem.year} • {featuredItem.genre} • ★ {featuredItem.rating}
+                  </Text>
+                  <Text style={styles.heroDesc} numberOfLines={2}>
+                    {featuredItem.description}
+                  </Text>
+                  <View style={styles.playBtn}>
+                    <Ionicons name="play" size={16} color="#fff" />
+                    <Text style={styles.playBtnText}>Ver streams</Text>
+                  </View>
                 </View>
               </TouchableOpacity>
             )}
 
-            {history.length > 0 && !searchQuery && (
-              <View style={styles.historySection}>
+            {history.length > 0 && !searchQuery && selectedType === 'Todos' && (
+              <View style={styles.sectionBlock}>
                 <Text style={styles.sectionTitle}>Continuar viendo</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {history.slice(0, 5).map((h) => (
+                  {history.slice(0, 6).map((h) => (
                     <TouchableOpacity
                       key={h.id}
                       style={styles.historyCard}
@@ -582,7 +706,12 @@ export default function App() {
                       }}
                     >
                       <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
-                        <Ionicons name="play-circle" size={26} color="#fff" />
+                        {h.poster ? (
+                          <Image source={{ uri: h.poster }} style={styles.posterImg} resizeMode="cover" />
+                        ) : null}
+                        <View style={styles.historyPlayIcon}>
+                          <Ionicons name="play-circle" size={28} color="#fff" />
+                        </View>
                       </View>
                       <Text style={styles.cardTitle} numberOfLines={1}>
                         {h.title}
@@ -601,47 +730,74 @@ export default function App() {
               </View>
             )}
 
-            <Text style={styles.sectionTitle}>
-              {searchQuery ? 'Resultados de busqueda' : 'Catalogo'} ({filteredCatalog.length})
-            </Text>
+            {!searchQuery && selectedType === 'Todos' ? (
+              <>
+                <View style={styles.sectionBlock}>
+                  <Text style={styles.sectionTitle}>Peliculas</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {moviesList.map((item) => (
+                      <PosterCard
+                        key={item.id}
+                        item={item}
+                        compact
+                        inLib={libraryIds.includes(item.id)}
+                        onPress={() => setSelectedItem(item)}
+                        onToggleLib={() => toggleLibrary(item.id)}
+                      />
+                    ))}
+                  </ScrollView>
+                </View>
 
-            <View style={styles.grid}>
-              {filteredCatalog.map((item) => {
-                const inLib = libraryIds.includes(item.id);
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.card, { borderColor: (item.accent || '#ef4444') + '55' }]}
-                    activeOpacity={0.85}
-                    onPress={() => setSelectedItem(item)}
-                  >
-                    <View style={[styles.cardPoster, { backgroundColor: item.color || '#0f172a' }]}>
-                      <Ionicons name="film-outline" size={32} color="#ffffff55" />
-                      <View style={styles.cardRating}>
-                        <Ionicons name="star" size={11} color="#facc15" />
-                        <Text style={styles.cardRatingText}>{item.rating}</Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.cardFavBtn}
-                        onPress={() => toggleLibrary(item.id)}
-                      >
-                        <Ionicons
-                          name={inLib ? 'bookmark' : 'bookmark-outline'}
-                          size={16}
-                          color={inLib ? '#ef4444' : '#e2e8f0'}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={styles.cardTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.cardMeta}>
-                      {item.year} • {item.genre}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                <View style={styles.sectionBlock}>
+                  <Text style={styles.sectionTitle}>Series & Anime</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {seriesList.map((item) => (
+                      <PosterCard
+                        key={item.id}
+                        item={item}
+                        compact
+                        inLib={libraryIds.includes(item.id)}
+                        onPress={() => setSelectedItem(item)}
+                        onToggleLib={() => toggleLibrary(item.id)}
+                      />
+                    ))}
+                  </ScrollView>
+                </View>
+
+                <View style={styles.sectionBlock}>
+                  <Text style={styles.sectionTitle}>TV en Vivo</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {liveList.map((item) => (
+                      <PosterCard
+                        key={item.id}
+                        item={item}
+                        compact
+                        inLib={libraryIds.includes(item.id)}
+                        onPress={() => setSelectedItem(item)}
+                        onToggleLib={() => toggleLibrary(item.id)}
+                      />
+                    ))}
+                  </ScrollView>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.sectionTitle}>
+                  {searchQuery ? 'Resultados' : selectedType} ({filteredCatalog.length})
+                </Text>
+                <View style={styles.grid}>
+                  {filteredCatalog.map((item) => (
+                    <PosterCard
+                      key={item.id}
+                      item={item}
+                      inLib={libraryIds.includes(item.id)}
+                      onPress={() => setSelectedItem(item)}
+                      onToggleLib={() => toggleLibrary(item.id)}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
           </View>
         )}
 
@@ -649,10 +805,7 @@ export default function App() {
           <View>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>Mis Addons ({addons.length})</Text>
-              <TouchableOpacity
-                style={styles.smallOutlineBtn}
-                onPress={() => setActiveTab('ajustes')}
-              >
+              <TouchableOpacity style={styles.smallOutlineBtn} onPress={() => setActiveTab('ajustes')}>
                 <Ionicons name="add" size={16} color="#ef4444" />
                 <Text style={styles.smallOutlineBtnText}>Via URL</Text>
               </TouchableOpacity>
@@ -680,10 +833,7 @@ export default function App() {
                     trackColor={{ false: '#1e293b', true: '#ef4444' }}
                     thumbColor="#fff"
                   />
-                  <TouchableOpacity
-                    style={styles.trashBtn}
-                    onPress={() => removeAddon(addon.id)}
-                  >
+                  <TouchableOpacity style={styles.trashBtn} onPress={() => removeAddon(addon.id)}>
                     <Ionicons name="trash-outline" size={18} color="#94a3b8" />
                   </TouchableOpacity>
                 </View>
@@ -708,7 +858,11 @@ export default function App() {
                   onPress={() => setSelectedItem(item)}
                 >
                   <View style={[styles.listThumb, { backgroundColor: item.color || '#0f172a' }]}>
-                    <Ionicons name="play" size={20} color="#fff" />
+                    {item.poster ? (
+                      <Image source={{ uri: item.poster }} style={styles.posterImg} resizeMode="cover" />
+                    ) : (
+                      <Ionicons name="play" size={20} color="#fff" />
+                    )}
                   </View>
                   <View style={styles.listInfo}>
                     <Text style={styles.cardTitle}>{item.title}</Text>
@@ -730,7 +884,7 @@ export default function App() {
             <View style={styles.settingsCard}>
               <KenjiLogo />
               <Text style={[styles.addonDesc, { marginTop: 8 }]}>
-                Version 1.4.0 • {activeAddonsCount}/{addons.length} addons activos • {history.length} en historial
+                Version 1.4.2 • {activeAddonsCount}/{addons.length} addons activos • {history.length} en historial
               </Text>
               <View style={styles.chipsRow}>
                 <TouchableOpacity style={styles.secondaryBtn} onPress={resetAddonsToDefault}>
@@ -781,9 +935,7 @@ export default function App() {
                       style={[styles.chip, selected && styles.chipActive]}
                       onPress={() => setAddonType(type)}
                     >
-                      <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                        {type}
-                      </Text>
+                      <Text style={[styles.chipText, selected && styles.chipTextActive]}>{type}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -837,9 +989,7 @@ export default function App() {
                 size={22}
                 color={active ? '#ef4444' : '#64748b'}
               />
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
-                {tab.label}
-              </Text>
+              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -855,16 +1005,31 @@ export default function App() {
           <View style={styles.modalSheet}>
             {selectedItem && (
               <>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.modalTitle}>{selectedItem.title}</Text>
-                  <TouchableOpacity onPress={() => setSelectedItem(null)}>
-                    <Ionicons name="close" size={24} color="#94a3b8" />
-                  </TouchableOpacity>
+                <View style={styles.modalTopRow}>
+                  {selectedItem.poster && (
+                    <Image
+                      source={{ uri: selectedItem.poster }}
+                      style={styles.modalPoster}
+                      resizeMode="cover"
+                    />
+                  )}
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.modalTitle} numberOfLines={2}>
+                        {selectedItem.title}
+                      </Text>
+                      <TouchableOpacity onPress={() => setSelectedItem(null)}>
+                        <Ionicons name="close" size={24} color="#94a3b8" />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.heroMeta}>
+                      {selectedItem.year} • {selectedItem.type} • ★ {selectedItem.rating}
+                    </Text>
+                    <Text style={styles.modalDesc} numberOfLines={4}>
+                      {selectedItem.description}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.heroMeta}>
-                  {selectedItem.year} • {selectedItem.type} • {selectedItem.duration} • ★ {selectedItem.rating}
-                </Text>
-                <Text style={styles.modalDesc}>{selectedItem.description}</Text>
 
                 <Text style={styles.inputLabel}>Streams disponibles</Text>
                 {getAvailableStreams(selectedItem).length === 0 ? (
@@ -998,11 +1163,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#131829',
     backgroundColor: '#070912',
+    zIndex: 10,
   },
   headerRight: { flexDirection: 'row', alignItems: 'center' },
   syncPill: {
@@ -1030,7 +1196,7 @@ const styles = StyleSheet.create({
   greenDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22c55e', marginRight: 6 },
   headerBadgeText: { color: '#cbd5e1', fontSize: 12, fontWeight: '600' },
   container: { flex: 1 },
-  scrollContent: { padding: 16, paddingBottom: 32 },
+  scrollContent: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 32 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1040,10 +1206,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#1e293b',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   searchInput: { flex: 1, color: '#f8fafc', marginLeft: 8, fontSize: 14 },
-  filterScroll: { marginBottom: 16 },
+  filterScroll: { marginBottom: 14, minHeight: 38 },
   filterChip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -1057,84 +1223,100 @@ const styles = StyleSheet.create({
   filterChipText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
   filterChipTextActive: { color: '#fff' },
   heroCard: {
-    backgroundColor: '#0f1324',
+    height: 225,
     borderRadius: 18,
-    padding: 18,
+    overflow: 'hidden',
     marginBottom: 20,
     borderWidth: 1,
     borderColor: '#ef444466',
+    backgroundColor: '#0f1324',
+    justifyContent: 'flex-end',
   },
+  heroBackdrop: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,6,11,0.68)' },
+  heroContent: { padding: 16 },
   heroTag: {
     alignSelf: 'flex-start',
     backgroundColor: '#ef4444',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   heroTagText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  heroTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginBottom: 4 },
-  heroMeta: { color: '#94a3b8', fontSize: 12, marginBottom: 8 },
-  heroDesc: { color: '#cbd5e1', fontSize: 13, lineHeight: 19, marginBottom: 14 },
+  heroTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginBottom: 3 },
+  heroMeta: { color: '#cbd5e1', fontSize: 12, marginBottom: 6 },
+  heroDesc: { color: '#e2e8f0', fontSize: 12, lineHeight: 17, marginBottom: 12 },
   playBtn: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ef4444',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 10,
   },
   playBtnText: { color: '#fff', fontWeight: '700', marginLeft: 6, fontSize: 13 },
-  historySection: { marginBottom: 18 },
+  sectionBlock: { marginBottom: 18 },
+  sectionTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '700', marginBottom: 10 },
   historyCard: {
-    width: 145,
+    width: 150,
     backgroundColor: '#0b0f1b',
     borderRadius: 12,
-    padding: 8,
+    padding: 7,
     marginRight: 10,
     borderWidth: 1,
     borderColor: '#1e293b',
   },
   historyThumb: {
-    height: 74,
+    height: 86,
     borderRadius: 8,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
-  miniBar: {
-    height: 3,
-    backgroundColor: '#1e293b',
-    borderRadius: 2,
-    marginTop: 6,
-    overflow: 'hidden',
+  historyPlayIcon: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.28)',
   },
+  miniBar: { height: 3, backgroundColor: '#1e293b', borderRadius: 2, marginTop: 6, overflow: 'hidden' },
   miniBarFill: { height: 3, backgroundColor: '#ef4444' },
-  sectionTitle: { color: '#f8fafc', fontSize: 18, fontWeight: '700', marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  card: {
-    width: '48%',
+  gridCard: {
+    width: '48.5%',
     backgroundColor: '#0b0f1b',
     borderRadius: 14,
-    padding: 8,
+    padding: 7,
     marginBottom: 14,
     borderWidth: 1,
   },
-  cardPoster: {
-    height: 115,
+  railCard: {
+    width: 134,
+    backgroundColor: '#0b0f1b',
+    borderRadius: 14,
+    padding: 7,
+    marginRight: 10,
+    borderWidth: 1,
+  },
+  posterWrap: {
+    height: 182,
     borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
     marginBottom: 8,
   },
+  posterImg: { width: '100%', height: '100%' },
+  posterFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  posterShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.12)' },
   cardRating: {
     position: 'absolute',
     top: 6,
     left: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#000000aa',
+    backgroundColor: '#000000bb',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1144,12 +1326,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 6,
     right: 6,
-    backgroundColor: '#000000aa',
+    backgroundColor: '#000000bb',
     padding: 5,
     borderRadius: 8,
   },
-  cardTitle: { color: '#f1f5f9', fontSize: 14, fontWeight: '700' },
-  cardMeta: { color: '#64748b', fontSize: 12, marginTop: 2 },
+  cardTitle: { color: '#f1f5f9', fontSize: 13, fontWeight: '700' },
+  cardMeta: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1180,12 +1362,7 @@ const styles = StyleSheet.create({
   addonInfo: { flex: 1, paddingRight: 10 },
   addonHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   addonName: { color: '#f8fafc', fontSize: 15, fontWeight: '700', marginRight: 8 },
-  typePill: {
-    backgroundColor: '#1e1b4b',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
+  typePill: { backgroundColor: '#1e1b4b', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
   typePillText: { color: '#93c5fd', fontSize: 10, fontWeight: '700' },
   addonDesc: { color: '#94a3b8', fontSize: 12, lineHeight: 17 },
   addonUrlText: { color: '#475569', fontSize: 11, marginTop: 4 },
@@ -1211,9 +1388,10 @@ const styles = StyleSheet.create({
     borderColor: '#1e293b',
   },
   listThumb: {
-    width: 56,
-    height: 56,
+    width: 54,
+    height: 76,
     borderRadius: 8,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -1303,11 +1481,7 @@ const styles = StyleSheet.create({
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { color: '#64748b', fontSize: 11, marginTop: 3 },
   tabLabelActive: { color: '#ef4444', fontWeight: '700' },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: '#000000aa',
-    justifyContent: 'flex-end',
-  },
+  modalOverlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'flex-end' },
   modalSheet: {
     backgroundColor: '#0b0f1b',
     borderTopLeftRadius: 20,
@@ -1316,8 +1490,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: '#1e293b',
   },
-  modalTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  modalDesc: { color: '#cbd5e1', fontSize: 13, lineHeight: 19, marginBottom: 8 },
+  modalTopRow: { flexDirection: 'row', marginBottom: 10 },
+  modalPoster: { width: 84, height: 124, borderRadius: 10 },
+  modalTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1, marginRight: 8 },
+  modalDesc: { color: '#cbd5e1', fontSize: 12, lineHeight: 18 },
   emptyStreams: {
     backgroundColor: '#05060b',
     padding: 14,
@@ -1340,12 +1516,7 @@ const styles = StyleSheet.create({
   streamMeta: { color: '#64748b', fontSize: 11, marginTop: 2 },
   extBtn: { paddingHorizontal: 10, paddingVertical: 4 },
   playerScreen: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between' },
-  playerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-  },
+  playerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
   playerTitle: { color: '#fff', fontSize: 16, fontWeight: '700', flex: 1, marginHorizontal: 12 },
   playerCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   playerPlayCircle: {
