@@ -21,12 +21,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import KenjiLogo from './KenjiLogo';
 
-const ADDONS_KEY = '@kenjitv_addons_v8';
-const LIBRARY_KEY = '@kenjitv_library_v8';
-const HISTORY_KEY = '@kenjitv_history_v8';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v8';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v6';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v2';
+const ADDONS_KEY = '@kenjitv_addons_v9';
+const LIBRARY_KEY = '@kenjitv_library_v9';
+const HISTORY_KEY = '@kenjitv_history_v9';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v9';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v7';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v3';
 
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
@@ -56,13 +56,57 @@ const INITIAL_ADDONS = [
     ],
   },
   {
-    id: 'torrentio',
-    name: 'KenjiStream 4K',
+    id: 'nuvehub-plus',
+    name: 'NuveHub Plus',
     type: 'Streams',
-    description: 'Resuelve enlaces de reproduccion desde addons compatibles.',
-    url: 'https://torrentio.strem.fun/manifest.json',
+    description: 'Addon personalizado NuveHub Plus.',
+    url: 'https://plus.nuvehub.app/kG_GKyFSM4JkGSfrBlsl3c9Z0IwVbdF1K04QVsxcnvXx70UiQXfbheaDsmHPN6FF/manifest.json',
     enabled: true,
-    version: '2.4.0',
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'addon-latam',
+    name: 'AddonLatam',
+    type: 'Streams',
+    description: 'Addon de contenido latino.',
+    url: 'https://addonlatam.duckdns.org/esV8YSx6tDqun9O6rP6D1UmZ/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'aiostreams',
+    name: 'AIOStreams',
+    type: 'Streams',
+    description: 'Agregador AIOStreams configurado.',
+    url: 'https://aiostreams-stable.forthewizards.uk/stremio/0ca31fd7-88c6-4e4d-888c-918d07be7825/eyJpIjoiUnprR3pjN1JQSlVLV2ZTZ3hwNDRXQT09IiwiZSI6IjY2cE80cDBUNnFzS3dlOXBQK1JTd1E9PSIsInQiOiJhIn0/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'torrentio-latam',
+    name: 'Torrentio ES/LAT',
+    type: 'Streams',
+    description: 'Proveedores en espanol y latino con filtro de calidad.',
+    url: 'https://torrentio.strem.fun/providers=ilcorsaronero,mejortorrent,wolfmax4k,cinecalidad,thepiratebay|language=spanish,latino|qualityfilter=threed,scr/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'peerflix',
+    name: 'Peerflix',
+    type: 'Streams',
+    description: 'Addon Peerflix codificado.',
+    url: 'https://addon.peerflix.mov/enc_BOBqVmCLWfMPIz0beJRV1D281eCdbjmLKeolWMzMmhSYl07-tWNwpa7tBeb915aMhzYnEhcxnDXB-kvM1HMffHOORVjFwdU3YNEqNI8zlwTj-08-r0MLQh6e6D2JM6QEUM5_jc-6BM-thp51GlDlcMs7zTDUv3VPG_tCLwpsA_ALMn-kPLLwH9hgAyWUBvvs4Enc1fi8jcCy8WvVNvzDmdwF-4tQkK3vPl-qgB_Xm5ZBTi-L3-awtueQcJzNDcM_Astru9WlIo_sgukZIrsxy8RQX7Uvm4glDShA/manifest.json',
+    enabled: true,
+    version: '1.0.0',
     resources: ['stream'],
     catalogs: [],
   },
@@ -75,17 +119,6 @@ const INITIAL_ADDONS = [
     enabled: true,
     version: '3.1.0',
     resources: ['subtitles'],
-    catalogs: [],
-  },
-  {
-    id: 'livetv',
-    name: 'KenjiTV Live',
-    type: 'TV en Vivo',
-    description: 'Canales y senales en directo.',
-    url: 'https://kenjilive.addon/manifest.json',
-    enabled: false,
-    version: '1.2.5',
-    resources: [],
     catalogs: [],
   },
 ];
@@ -111,7 +144,7 @@ const INITIAL_CATALOG = [
     streams: [
       {
         id: 's1',
-        addonId: 'torrentio',
+        addonId: 'torrentio-latam',
         label: '4K HDR • Demo Directa',
         size: 'Sample',
         speed: 'Rapido',
@@ -140,7 +173,7 @@ const INITIAL_CATALOG = [
     streams: [
       {
         id: 's2',
-        addonId: 'torrentio',
+        addonId: 'torrentio-latam',
         label: '1080p • Demo Directa',
         size: 'Sample',
         speed: 'Muy rapido',
@@ -1291,7 +1324,7 @@ export default function App() {
             <View style={styles.panel}>
               <KenjiLogo />
               <Text style={styles.panelSub}>
-                KenjiTV 1.9.3 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
+                KenjiTV 1.9.4 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
               </Text>
               <View style={styles.rowWrap}>
                 <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(false)}>
