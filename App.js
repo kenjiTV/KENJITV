@@ -21,12 +21,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import KenjiLogo from './KenjiLogo';
 
-const ADDONS_KEY = '@kenjitv_addons_v7';
-const LIBRARY_KEY = '@kenjitv_library_v7';
-const HISTORY_KEY = '@kenjitv_history_v7';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v7';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v5';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v1';
+const ADDONS_KEY = '@kenjitv_addons_v8';
+const LIBRARY_KEY = '@kenjitv_library_v8';
+const HISTORY_KEY = '@kenjitv_history_v8';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v8';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v6';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v2';
 
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
@@ -49,6 +49,7 @@ const INITIAL_ADDONS = [
     url: 'https://v3-cinemeta.strem.io/manifest.json',
     enabled: true,
     version: '3.0.0',
+    resources: ['catalog', 'meta'],
     catalogs: [
       { type: 'movie', id: 'top' },
       { type: 'series', id: 'top' },
@@ -62,6 +63,7 @@ const INITIAL_ADDONS = [
     url: 'https://torrentio.strem.fun/manifest.json',
     enabled: true,
     version: '2.4.0',
+    resources: ['stream'],
     catalogs: [],
   },
   {
@@ -72,6 +74,7 @@ const INITIAL_ADDONS = [
     url: 'https://opensubtitles-v3.strem.io/manifest.json',
     enabled: true,
     version: '3.1.0',
+    resources: ['subtitles'],
     catalogs: [],
   },
   {
@@ -82,6 +85,7 @@ const INITIAL_ADDONS = [
     url: 'https://kenjilive.addon/manifest.json',
     enabled: false,
     version: '1.2.5',
+    resources: [],
     catalogs: [],
   },
 ];
@@ -100,8 +104,8 @@ const INITIAL_CATALOG = [
     genre: 'Sci-Fi',
     color: '#172554',
     accent: '#e11d48',
-    poster: 'https://images.metahub.space/poster/tt0816692/medium',
-    backdrop: 'https://images.metahub.space/background/tt0816692/medium',
+    poster: 'https://images.metahub.space/poster/medium/tt0816692/img',
+    backdrop: 'https://images.metahub.space/background/medium/tt0816692/img',
     description:
       'En una metropolis iluminada por neones, un piloto intercepta una senal orbital que altera el rumbo de la ciudad.',
     streams: [
@@ -129,8 +133,8 @@ const INITIAL_CATALOG = [
     genre: 'Anime',
     color: '#1e1b4b',
     accent: '#38bdf8',
-    poster: 'https://images.metahub.space/poster/tt0944947/medium',
-    backdrop: 'https://images.metahub.space/background/tt0944947/medium',
+    poster: 'https://images.metahub.space/poster/medium/tt0944947/img',
+    backdrop: 'https://images.metahub.space/background/medium/tt0944947/img',
     description:
       'Dos desarrolladores descubren un nodo capaz de anticipar fallos en la red metropolitana.',
     streams: [
@@ -148,7 +152,14 @@ const INITIAL_CATALOG = [
 ];
 
 function getBaseUrl(manifestUrl = '') {
-  return manifestUrl.trim().replace(/\/manifest\.json$/i, '').replace(/\/+$/, '');
+  const trimmed = String(manifestUrl || '').trim();
+  const [withoutQuery] = trimmed.split('?');
+  return withoutQuery.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '');
+}
+
+function getQueryString(manifestUrl = '') {
+  const idx = String(manifestUrl || '').indexOf('?');
+  return idx >= 0 ? String(manifestUrl).slice(idx) : '';
 }
 
 function isDirectPlayableUrl(url) {
@@ -183,20 +194,28 @@ function buildBridgeStreamUrl(bridgeUrl, infoHash, fileIdx) {
   return `${cleanBridge}/${encodeURIComponent(hash)}${idxPart}`;
 }
 
-function buildStreamEndpoint(baseUrl, stremType, rawId, season = 1, episode = 1) {
+function buildStreamEndpoint(manifestUrl, stremType, rawId, season = 1, episode = 1) {
+  const baseUrl = getBaseUrl(manifestUrl);
+  const query = getQueryString(manifestUrl);
   const cleanId =
     stremType === 'series' && !String(rawId).includes(':')
       ? `${rawId}:${season}:${episode}`
       : String(rawId);
-  return `${baseUrl}/stream/${encodeURIComponent(stremType)}/${encodeURIComponent(cleanId)}.json`;
+  return `${baseUrl}/stream/${encodeURIComponent(stremType)}/${encodeURIComponent(cleanId)}.json${query}`;
 }
 
-function normalizePosterUrl(url, rawId) {
-  if (typeof url === 'string' && /^https?:\/\//i.test(url.trim())) {
-    return url.trim();
+function normalizePosterUrl(url, rawId, isBackdrop = false) {
+  if (typeof url === 'string' && url.trim().length > 0) {
+    let clean = url.trim();
+    if (clean.startsWith('//')) clean = `https:${clean}`;
+    if (clean.startsWith('http://')) clean = clean.replace(/^http:\/\//i, 'https://');
+    if (/^https:\/\//i.test(clean)) return clean;
   }
   if (typeof rawId === 'string' && /^tt\d+$/i.test(rawId.trim())) {
-    return `https://images.metahub.space/poster/${rawId.trim()}/medium`;
+    const id = rawId.trim();
+    return isBackdrop
+      ? `https://images.metahub.space/background/medium/${id}/img`
+      : `https://images.metahub.space/poster/medium/${id}/img`;
   }
   return null;
 }
@@ -207,18 +226,33 @@ function detectAddonType(resources, fallbackType) {
     .map((r) => (typeof r === 'string' ? r : r && r.name ? r.name : ''))
     .map((s) => s.toLowerCase());
   if (names.includes('stream')) return 'Streams';
-  if (names.includes('subtitles')) return 'Subtitulos';
   if (names.includes('catalog')) return 'Catalogo';
+  if (names.includes('subtitles')) return 'Subtitulos';
   return fallbackType;
 }
 
-function buildCatalogEndpoint(baseUrl, catalog) {
+function addonSupportsStreams(addon) {
+  if (!addon?.enabled) return false;
+  if (addon.type === 'Streams') return true;
+  if (Array.isArray(addon.resources)) {
+    const hasStream = addon.resources.some((r) => {
+      const name = typeof r === 'string' ? r : r?.name;
+      return String(name || '').toLowerCase() === 'stream';
+    });
+    if (hasStream) return true;
+  }
+  return !['cinemeta', 'opensubs', 'livetv'].includes(addon.id);
+}
+
+function buildCatalogEndpoint(manifestUrl, catalog) {
+  const baseUrl = getBaseUrl(manifestUrl);
+  const query = getQueryString(manifestUrl);
   const type = encodeURIComponent(catalog.type);
   const id = encodeURIComponent(catalog.id);
   const extra = Array.isArray(catalog.extra) ? catalog.extra : [];
   const requiredExtra = extra.filter((e) => e && e.isRequired);
   if (requiredExtra.some((e) => e.name !== 'skip')) return null;
-  return `${baseUrl}/catalog/${type}/${id}.json`;
+  return `${baseUrl}/catalog/${type}/${id}.json${query}`;
 }
 
 async function fetchJsonTimeout(url, timeoutMs = 6500) {
@@ -332,7 +366,7 @@ async function fetchAddonCatalogItems(addon) {
 
   for (const cat of catalogs.slice(0, 6)) {
     if (!cat?.type || !cat?.id) continue;
-    const endpoint = buildCatalogEndpoint(baseUrl, cat);
+    const endpoint = buildCatalogEndpoint(addon.url, cat);
     if (!endpoint) continue;
 
     const data = await fetchJsonTimeout(endpoint, 7000);
@@ -366,8 +400,8 @@ async function fetchAddonCatalogItems(addon) {
         genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
         color: isSeries ? '#1e1b4b' : '#0f172a',
         accent: isSeries ? '#38bdf8' : '#e11d48',
-        poster: normalizePosterUrl(m?.poster || m?.image, rawId),
-        backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId),
+        poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
+        backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
         description: m?.description || `Catalogo de ${addon.name}.`,
         streams: [],
       });
@@ -740,7 +774,7 @@ export default function App() {
       setIsLoadingStreams(true);
       setStreamStatusNote('');
       const baseStreams = Array.isArray(item.streams) ? [...item.streams] : [];
-      const streamAddons = addons.filter((a) => a.enabled && a.type === 'Streams');
+      const streamAddons = addons.filter((a) => addonSupportsStreams(a));
       const fetched = [];
       let checkedAddons = 0;
 
@@ -748,16 +782,19 @@ export default function App() {
         checkedAddons = streamAddons.length;
         await Promise.all(
           streamAddons.map(async (addon) => {
-            const base = getBaseUrl(addon.url);
-            const url = buildStreamEndpoint(base, item.stremType, item.rawId, sNum, eNum);
-            const data = await fetchJsonTimeout(url, 5500);
+            const url = buildStreamEndpoint(addon.url, item.stremType, item.rawId, sNum, eNum);
+            const data = await fetchJsonTimeout(url, 7000);
             const list = Array.isArray(data?.streams) ? data.streams : [];
-            list.slice(0, 12).forEach((s, i) => {
+            list.slice(0, 15).forEach((s, i) => {
               const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
               const isHttp = /^https?:\/\//i.test(rawUrl);
               const magnetUrl = buildMagnetFromStream(s);
-              const bridgeStreamUrl = !isHttp ? buildBridgeStreamUrl(bridgeUrl, s?.infoHash, s?.fileIdx) : null;
+              const bridgeStreamUrl = !isHttp
+                ? buildBridgeStreamUrl(bridgeUrl, s?.infoHash, s?.fileIdx)
+                : null;
               const playableOrExternal = isHttp ? rawUrl : bridgeStreamUrl || magnetUrl;
+
+              if (!playableOrExternal) return;
 
               fetched.push({
                 id: `rem-${addon.id}-${i}`,
@@ -789,8 +826,8 @@ export default function App() {
       if (all.length === 0 && item.stremType !== 'tv') {
         setStreamStatusNote(
           checkedAddons === 0
-            ? 'No hay addons de Streams activos en Ajustes.'
-            : `Addons consultados (${checkedAddons}) sin streams publicos para este ID.`
+            ? 'No hay addons activos en Ajustes.'
+            : `Se consultaron ${checkedAddons} addon(s), pero ninguno devolvio streams para este ID (${item.rawId}).`
         );
       }
       setIsLoadingStreams(false);
@@ -944,14 +981,16 @@ export default function App() {
     const manifest = await fetchJsonTimeout(trimmed, 6000);
     setIsInstalling(false);
     const hostName = trimmed.replace(/^https?:\/\//i, '').split('/')[0];
+    const resources = Array.isArray(manifest?.resources) ? manifest.resources : [];
     const newAddon = {
       id: manifest?.id || `addon-${Date.now()}`,
       name: addonName.trim() || manifest?.name || hostName,
-      type: detectAddonType(manifest?.resources, addonType),
+      type: detectAddonType(resources, addonType),
       description: manifest?.description || 'Addon instalado manualmente.',
       url: trimmed,
       enabled: true,
       version: manifest?.version || '1.0.0',
+      resources,
       catalogs: Array.isArray(manifest?.catalogs) ? manifest.catalogs : [],
     };
     setAddons((prev) => [newAddon, ...prev]);
@@ -1252,7 +1291,7 @@ export default function App() {
             <View style={styles.panel}>
               <KenjiLogo />
               <Text style={styles.panelSub}>
-                KenjiTV 1.9.2 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
+                KenjiTV 1.9.3 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
               </Text>
               <View style={styles.rowWrap}>
                 <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(false)}>
@@ -1273,7 +1312,7 @@ export default function App() {
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>Bridge HTTP P2P (opcional)</Text>
               <Text style={styles.addonDesc}>
-                Si tienes un servidor HTTP que convierta infoHash en stream (ej. http://192.168.1.50:7000), pegalo aqui para reproducir P2P dentro del APK.
+                Si tienes un servidor HTTP que convierta infoHash en stream, pegalo aqui para reproducir P2P dentro del APK.
               </Text>
               <TextInput
                 style={[styles.input, { marginTop: 8 }]}
