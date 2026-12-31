@@ -20,11 +20,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import KenjiLogo from './KenjiLogo';
 
-const ADDONS_KEY = '@kenjitv_addons_v4';
-const LIBRARY_KEY = '@kenjitv_library_v4';
-const HISTORY_KEY = '@kenjitv_history_v4';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v4';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v2';
+const ADDONS_KEY = '@kenjitv_addons_v5';
+const LIBRARY_KEY = '@kenjitv_library_v5';
+const HISTORY_KEY = '@kenjitv_history_v5';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v5';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v3';
 
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
@@ -110,6 +110,7 @@ const INITIAL_CATALOG = [
         size: 'Sample',
         speed: 'Rapido',
         url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+        isP2P: false,
       },
     ],
   },
@@ -138,6 +139,7 @@ const INITIAL_CATALOG = [
         size: 'Sample',
         speed: 'Muy rapido',
         url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+        isP2P: false,
       },
     ],
   },
@@ -152,6 +154,14 @@ function isDirectPlayableUrl(url) {
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) return false;
   return !trimmed.toLowerCase().startsWith('magnet:');
+}
+
+function buildStreamEndpoint(baseUrl, stremType, rawId, season = 1, episode = 1) {
+  const cleanId =
+    stremType === 'series' && !String(rawId).includes(':')
+      ? `${rawId}:${season}:${episode}`
+      : String(rawId);
+  return `${baseUrl}/stream/${encodeURIComponent(stremType)}/${encodeURIComponent(cleanId)}.json`;
 }
 
 function normalizePosterUrl(url, rawId) {
@@ -253,6 +263,7 @@ function parseM3uPlaylist(m3uText, sourceName = 'M3U') {
             size: 'LIVE',
             speed: 'Directo',
             url: line,
+            isP2P: false,
           },
         ],
       });
@@ -341,7 +352,7 @@ async function fetchAddonCatalogItems(addon) {
 
 function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onProgress }) {
   const directUrl = isDirectPlayableUrl(stream?.url) ? stream.url.trim() : null;
-  const [playerState, setPlayerState] = useState(directUrl ? 'Cargando stream...' : 'Enlace externo');
+  const [playerState, setPlayerState] = useState(directUrl ? 'Cargando stream...' : 'Enlace P2P');
 
   const player = useVideoPlayer(directUrl || '', (p) => {
     p.loop = false;
@@ -382,7 +393,7 @@ function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onProgress }
           <Ionicons name="magnet-outline" size={44} color="#38bdf8" style={{ marginBottom: 12 }} />
           <Text style={styles.playerSub}>{stream?.label || 'Stream P2P / Magnet'}</Text>
           <Text style={[styles.cardMeta, { textAlign: 'center', marginTop: 8, paddingHorizontal: 16 }]}>
-            Este enlace no es HTTP directo (.mp4 / .m3u8). Abrelo en tu app externa o elige otro stream.
+            Este addon devolvio un enlace P2P/magnet. El reproductor nativo no reproduce torrents; abrelo en tu app externa o usa un addon HTTP/Debrid.
           </Text>
           {stream?.url ? (
             <TouchableOpacity style={styles.extBtn} onPress={() => onExternalOpen(stream)}>
@@ -531,6 +542,8 @@ export default function App() {
   const [liveFilter, setLiveFilter] = useState('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
+  const [season, setSeason] = useState(1);
+  const [episode, setEpisode] = useState(1);
   const [resolvedStreams, setResolvedStreams] = useState([]);
   const [streamStatusNote, setStreamStatusNote] = useState('');
   const [isLoadingStreams, setIsLoadingStreams] = useState(false);
@@ -671,7 +684,7 @@ export default function App() {
   }, [isLoaded, activeAddonSignature, activeM3uSignature, syncCatalogAddons]);
 
   const loadStreamsForItem = useCallback(
-    async (item) => {
+    async (item, sNum = 1, eNum = 1) => {
       if (!item) return;
       setIsLoadingStreams(true);
       setStreamStatusNote('');
@@ -685,29 +698,36 @@ export default function App() {
         await Promise.all(
           streamAddons.map(async (addon) => {
             const base = getBaseUrl(addon.url);
-            const url = `${base}/stream/${encodeURIComponent(item.stremType)}/${encodeURIComponent(item.rawId)}.json`;
+            const url = buildStreamEndpoint(base, item.stremType, item.rawId, sNum, eNum);
             const data = await fetchJsonTimeout(url, 5500);
             const list = Array.isArray(data?.streams) ? data.streams : [];
-            list.slice(0, 10).forEach((s, i) => {
-              const directUrl = s.url || (s.infoHash ? `magnet:?xt=urn:btih:${s.infoHash}` : null);
+            list.slice(0, 12).forEach((s, i) => {
+              const isHttp = typeof s.url === 'string' && /^https?:\/\//i.test(s.url.trim());
+              const magnetUrl = s.infoHash
+                ? `magnet:?xt=urn:btih:${String(s.infoHash).trim()}`
+                : typeof s.url === 'string' && s.url.trim().toLowerCase().startsWith('magnet:')
+                ? s.url.trim()
+                : null;
+
               fetched.push({
                 id: `rem-${addon.id}-${i}`,
                 addonId: addon.id,
                 label: s.title || s.name || `${addon.name} Stream`,
                 size: s.behaviorHints?.videoSize
                   ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
-                  : isDirectPlayableUrl(directUrl)
-                  ? 'Directo'
+                  : isHttp
+                  ? 'HTTP/HLS'
                   : 'P2P',
                 speed: addon.name,
-                url: directUrl,
+                url: isHttp ? s.url.trim() : magnetUrl,
+                isP2P: !isHttp,
               });
             });
           })
         );
       }
 
-      fetched.sort((a, b) => (isDirectPlayableUrl(a.url) ? 0 : 1) - (isDirectPlayableUrl(b.url) ? 0 : 1));
+      fetched.sort((a, b) => (a.isP2P ? 1 : 0) - (b.isP2P ? 1 : 0));
       const all = [...fetched, ...baseStreams];
       setResolvedStreams(all);
 
@@ -725,8 +745,10 @@ export default function App() {
 
   const openItemModal = (item) => {
     setSelectedItem(item);
+    setSeason(1);
+    setEpisode(1);
     setPlayerStream(null);
-    loadStreamsForItem(item);
+    loadStreamsForItem(item, 1, 1);
   };
 
   const combinedCatalog = useMemo(() => {
@@ -1389,6 +1411,57 @@ export default function App() {
                   </View>
                 </View>
 
+                {selectedItem.stremType === 'series' && (
+                  <View style={styles.epBar}>
+                    <View style={styles.epGroup}>
+                      <Text style={styles.epLabel}>Temp {season}</Text>
+                      <TouchableOpacity
+                        style={styles.epBtn}
+                        onPress={() => {
+                          const next = Math.max(1, season - 1);
+                          setSeason(next);
+                          loadStreamsForItem(selectedItem, next, episode);
+                        }}
+                      >
+                        <Text style={styles.epBtnText}>-</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.epBtn}
+                        onPress={() => {
+                          const next = season + 1;
+                          setSeason(next);
+                          loadStreamsForItem(selectedItem, next, episode);
+                        }}
+                      >
+                        <Text style={styles.epBtnText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.epGroup}>
+                      <Text style={styles.epLabel}>Ep {episode}</Text>
+                      <TouchableOpacity
+                        style={styles.epBtn}
+                        onPress={() => {
+                          const next = Math.max(1, episode - 1);
+                          setEpisode(next);
+                          loadStreamsForItem(selectedItem, season, next);
+                        }}
+                      >
+                        <Text style={styles.epBtnText}>-</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.epBtn}
+                        onPress={() => {
+                          const next = episode + 1;
+                          setEpisode(next);
+                          loadStreamsForItem(selectedItem, season, next);
+                        }}
+                      >
+                        <Text style={styles.epBtnText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
                 <Text style={styles.sheetLabel}>
                   {isLoadingStreams ? 'Buscando streams en addons...' : `Streams (${resolvedStreams.length})`}
                 </Text>
@@ -1430,7 +1503,11 @@ export default function App() {
                             recordHistory(selectedItem, s, 0.25);
                           }}
                         >
-                          <Ionicons name="play-circle" size={28} color="#f43f5e" />
+                          <Ionicons
+                            name={s.isP2P ? 'magnet-outline' : 'play-circle'}
+                            size={28}
+                            color={s.isP2P ? '#38bdf8' : '#f43f5e'}
+                          />
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -1763,6 +1840,26 @@ const styles = StyleSheet.create({
   sheetPoster: { width: 82, height: 122, borderRadius: 10, overflow: 'hidden' },
   sheetTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1, marginRight: 8 },
   sheetDesc: { color: '#cbd5e1', fontSize: 12, lineHeight: 17, marginTop: 6 },
+  epBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#05060b',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    padding: 8,
+    marginBottom: 10,
+  },
+  epGroup: { flexDirection: 'row', alignItems: 'center' },
+  epLabel: { color: '#e2e8f0', fontSize: 12, fontWeight: '700', marginRight: 8 },
+  epBtn: {
+    backgroundColor: '#1e293b',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginLeft: 6,
+  },
+  epBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   sheetLabel: { color: '#e2e8f0', fontSize: 13, fontWeight: '700', marginBottom: 8 },
   streamRow: {
     flexDirection: 'row',
