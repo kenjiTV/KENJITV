@@ -10,7 +10,7 @@
       "**/*"
     ],
     "android": {
-      "versionCode": 11,
+      "versionCode": 12,
       "package": "com.kenjitv.app"
     },
     "ios": {
