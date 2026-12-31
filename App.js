@@ -14,10 +14,10 @@ import {
   ActivityIndicator,
   Linking,
   Image,
-  Clipboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import KenjiLogo from './KenjiLogo';
 import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
 import { fetchM3uChannels } from './src/services/m3u';
@@ -751,10 +751,10 @@ export default function App() {
     }
   };
 
-  const copyMagnetUrl = (url) => {
+  const copyMagnetUrl = async (url) => {
     if (!url) return;
     try {
-      Clipboard.setString(url);
+      await Clipboard.setStringAsync(url);
       showToast('Enlace copiado');
     } catch {
       showToast('No se pudo copiar');
@@ -1089,6 +1089,9 @@ export default function App() {
                     trackColor={{ false: '#1e293b', true: '#e11d48' }}
                     thumbColor="#fff"
                   />
+                  <TouchableOpacity onPress={() => removeAddon(addon.id)} style={{ marginLeft: 8 }}>
+                    <Ionicons name="trash-outline" size={18} color="#94a3b8" />
+                  </TouchableOpacity>
                 </View>
               ))}
             </View>
@@ -1274,6 +1277,10 @@ export default function App() {
         <KenjiVideoPlayer
           stream={playerStream}
           title={selectedItem?.title}
+          addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
+          episodeLabel={
+            selectedItem?.stremType === 'series' ? `S${season}:E${episode}` : ''
+          }
           bridgeUrl={bridgeUrl}
           subtitles={resolvedSubtitles}
           onClose={() => setPlayerStream(null)}
