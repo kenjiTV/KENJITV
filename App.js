@@ -19,14 +19,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { WebView } from 'react-native-webview';
 import KenjiLogo from './KenjiLogo';
 
-const ADDONS_KEY = '@kenjitv_addons_v9';
-const LIBRARY_KEY = '@kenjitv_library_v9';
-const HISTORY_KEY = '@kenjitv_history_v9';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v9';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v7';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v3';
+const ADDONS_KEY = '@kenjitv_addons_v10';
+const LIBRARY_KEY = '@kenjitv_library_v10';
+const HISTORY_KEY = '@kenjitv_history_v10';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v10';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v8';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v4';
 
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
@@ -219,9 +220,16 @@ function buildMagnetFromStream(s) {
   return `magnet:?xt=urn:btih:${hash}${trackers}`;
 }
 
+function extractInfoHash(stream) {
+  if (stream?.infoHash) return String(stream.infoHash).trim().toLowerCase();
+  const raw = String(stream?.magnetUrl || stream?.url || '');
+  const match = raw.match(/btih:([a-f0-9]{40})/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
 function buildBridgeStreamUrl(bridgeUrl, infoHash, fileIdx) {
   const cleanBridge = String(bridgeUrl || '').trim().replace(/\/+$/, '');
-  const hash = String(infoHash || '').trim();
+  const hash = String(infoHash || '').trim().toLowerCase();
   if (!cleanBridge || !/^https?:\/\//i.test(cleanBridge) || !hash) return null;
   const idxPart = typeof fileIdx === 'number' ? `/${fileIdx}` : '';
   return `${cleanBridge}/${encodeURIComponent(hash)}${idxPart}`;
@@ -444,10 +452,12 @@ async function fetchAddonCatalogItems(addon) {
   return results;
 }
 
-function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onCopyMagnet, onProgress }) {
+function KenjiVideoPlayer({ stream, title, bridgeUrl, onClose, onExternalOpen, onCopyMagnet, onProgress }) {
   const directUrl = isDirectPlayableUrl(stream?.url) ? stream.url.trim() : null;
+  const infoHash = extractInfoHash(stream);
   const fallbackExternalUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
   const [playerState, setPlayerState] = useState(directUrl ? 'Cargando stream...' : 'Enlace P2P');
+  const [p2pMode, setP2pMode] = useState('webview');
 
   const player = useVideoPlayer(directUrl || '', (p) => {
     p.loop = false;
@@ -472,6 +482,30 @@ function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onCopyMagnet
   }, [directUrl, player]);
 
   if (!directUrl) {
+    const bridgeTarget = bridgeUrl && infoHash ? buildBridgeStreamUrl(bridgeUrl, infoHash, stream?.fileIdx) : null;
+    const webtorHtml = `
+      <!doctype html>
+      <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+          <style>
+            html,body{margin:0;padding:0;background:#05060b;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+            .box{padding:16px;max-width:420px;}
+            .hash{font-size:11px;color:#94a3b8;word-break:break-all;margin-top:8px;}
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <div style="font-size:15px;font-weight:700;">Motor P2P / Magnet</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:6px;">
+              Sin Bridge HTTP configurado, este reproductor no puede descargar torrents en el telefono. Usa Abrir app o Copiar.
+            </div>
+            <div class="hash">infoHash: ${infoHash || 'no disponible'}</div>
+          </div>
+        </body>
+      </html>
+    `;
+
     return (
       <SafeAreaView style={styles.player}>
         <View style={styles.playerHead}>
@@ -484,36 +518,55 @@ function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onCopyMagnet
           <KenjiLogo small />
         </View>
 
-        <View style={styles.playerMid}>
-          <Ionicons name="magnet-outline" size={44} color="#38bdf8" style={{ marginBottom: 12 }} />
-          <Text style={styles.playerSub}>{stream?.label || 'Stream P2P / Magnet'}</Text>
-          <Text style={[styles.cardMeta, { textAlign: 'center', marginTop: 8, paddingHorizontal: 16 }]}>
-            Este addon devolvio un enlace P2P/magnet. Configura un Bridge HTTP o Debrid en Ajustes para reproducirlo dentro de KenjiTV, o abrelo en tu app externa.
-          </Text>
-          {fallbackExternalUrl ? (
-            <Text style={[styles.addonUrl, { marginTop: 10, paddingHorizontal: 16 }]} numberOfLines={2}>
-              {fallbackExternalUrl}
-            </Text>
-          ) : null}
-          <TouchableOpacity
-            style={styles.extBtn}
-            onPress={() => onExternalOpen({ ...stream, url: fallbackExternalUrl })}
-          >
-            <Ionicons name="open-outline" size={16} color="#fff" />
-            <Text style={styles.primaryCtaText}>Abrir en reproductor / app</Text>
-          </TouchableOpacity>
-          {fallbackExternalUrl ? (
+        <View style={{ flex: 1, backgroundColor: '#05060b' }}>
+          {p2pMode === 'webview' && bridgeTarget ? (
+            <WebView
+              source={{ uri: bridgeTarget }}
+              style={{ flex: 1, backgroundColor: '#000' }}
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+            />
+          ) : p2pMode === 'webview' ? (
+            <WebView source={{ html: webtorHtml }} style={{ flex: 1, backgroundColor: '#05060b' }} />
+          ) : (
+            <View style={styles.playerMid}>
+              <Ionicons name="magnet-outline" size={44} color="#38bdf8" style={{ marginBottom: 12 }} />
+              <Text style={styles.playerSub}>{stream?.label || 'Stream P2P / Magnet'}</Text>
+              {fallbackExternalUrl ? (
+                <Text style={[styles.addonUrl, { marginTop: 10, paddingHorizontal: 16 }]} numberOfLines={2}>
+                  {fallbackExternalUrl}
+                </Text>
+              ) : null}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.playerFoot}>
+          <View style={styles.rowBetween}>
             <TouchableOpacity
-              style={[styles.secondaryCta, { marginTop: 10 }]}
-              onPress={() => onCopyMagnet(fallbackExternalUrl)}
+              style={[styles.secondaryCta, { backgroundColor: '#1e293b' }]}
+              onPress={() => setP2pMode((m) => (m === 'webview' ? 'info' : 'webview'))}
             >
-              <Ionicons name="copy-outline" size={15} color="#fff" />
-              <Text style={styles.secondaryCtaText}>Copiar enlace</Text>
+              <Text style={styles.secondaryCtaText}>
+                {p2pMode === 'webview' ? 'Ver enlace' : 'Motor P2P'}
+              </Text>
             </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity style={[styles.secondaryCta, { marginTop: 12 }]} onPress={onClose}>
-            <Text style={styles.secondaryCtaText}>Volver a streams</Text>
-          </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.extBtn, { marginTop: 0, marginHorizontal: 8 }]}
+              onPress={() => onExternalOpen({ ...stream, url: fallbackExternalUrl })}
+            >
+              <Ionicons name="open-outline" size={16} color="#fff" />
+              <Text style={styles.primaryCtaText}>Abrir app</Text>
+            </TouchableOpacity>
+
+            {fallbackExternalUrl ? (
+              <TouchableOpacity style={styles.secondaryCta} onPress={() => onCopyMagnet(fallbackExternalUrl)}>
+                <Ionicons name="copy-outline" size={15} color="#fff" />
+                <Text style={styles.secondaryCtaText}>Copiar</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -652,6 +705,7 @@ export default function App() {
   const [selectedType, setSelectedType] = useState('Todos');
   const [liveFilter, setLiveFilter] = useState('Todos');
   const [searchQuery, setSearchQuery] = useState('');
+  const [manualMagnet, setManualMagnet] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
@@ -1055,6 +1109,31 @@ export default function App() {
     }
   };
 
+  const launchManualP2P = () => {
+    const trimmed = manualMagnet.trim();
+    if (!trimmed) {
+      showToast('Pega un magnet o infoHash');
+      return;
+    }
+    const hashMatch = trimmed.match(/btih:([a-f0-9]{40})/i) || trimmed.match(/^([a-f0-9]{40})$/i);
+    const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
+    const magnetUrl = trimmed.toLowerCase().startsWith('magnet:')
+      ? trimmed
+      : infoHash
+      ? `magnet:?xt=urn:btih:${infoHash}`
+      : trimmed;
+    const streamObj = {
+      id: 'manual-p2p',
+      label: 'Enlace P2P manual',
+      url: magnetUrl,
+      magnetUrl,
+      infoHash,
+      isP2P: true,
+    };
+    setSelectedItem({ title: 'Reproductor P2P' });
+    setPlayerStream(streamObj);
+  };
+
   const featured = combinedCatalog[0];
 
   return (
@@ -1255,28 +1334,69 @@ export default function App() {
           </View>
         )}
 
+        {activeTab === 'buscar' && (
+          <View>
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>Buscar en KenjiTV</Text>
+              <View style={styles.searchBar}>
+                <Ionicons name="search" size={18} color="#94a3b8" />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Titulo, genero, addon o canal..."
+                  placeholderTextColor="#64748b"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  autoCorrect={false}
+                />
+                {searchQuery ? (
+                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <Ionicons name="close-circle" size={18} color="#64748b" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 36 }}>
+                {CATALOG_TYPES.map((type) => {
+                  const active = selectedType === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      style={[styles.chip, active && styles.chipActive]}
+                      onPress={() => setSelectedType(type)}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>{type}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <Text style={styles.railTitle}>Resultados ({filteredCatalog.length})</Text>
+            {filteredCatalog.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Ionicons name="search-outline" size={28} color="#64748b" />
+                <Text style={styles.emptyText}>No se encontraron coincidencias para "{searchQuery}".</Text>
+              </View>
+            ) : (
+              <View style={styles.grid}>
+                {filteredCatalog.map((item) => (
+                  <PosterCard
+                    key={item.id}
+                    item={item}
+                    inLib={libraryIds.includes(item.id)}
+                    onPress={() => openItemModal(item)}
+                    onToggleLib={() => toggleLibrary(item.id)}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
         {activeTab === 'peliculas' && (
           <View>
             <Text style={styles.railTitle}>Peliculas ({moviesList.length})</Text>
             <View style={styles.grid}>
               {moviesList.map((item) => (
-                <PosterCard
-                  key={item.id}
-                  item={item}
-                  inLib={libraryIds.includes(item.id)}
-                  onPress={() => openItemModal(item)}
-                  onToggleLib={() => toggleLibrary(item.id)}
-                />
-              ))}
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'series' && (
-          <View>
-            <Text style={styles.railTitle}>Series & Anime ({seriesList.length})</Text>
-            <View style={styles.grid}>
-              {seriesList.map((item) => (
                 <PosterCard
                   key={item.id}
                   item={item}
@@ -1319,12 +1439,40 @@ export default function App() {
           </View>
         )}
 
+        {activeTab === 'p2p' && (
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Reproductor P2P / Magnet</Text>
+            <Text style={styles.addonDesc}>
+              Pega un enlace magnet o infoHash de 40 caracteres. Si configuraste un Bridge HTTP en Ajustes, intentara abrirlo adentro; si no, usa Abrir app o Copiar.
+            </Text>
+            <TextInput
+              style={[styles.input, { marginTop: 10 }]}
+              placeholder="magnet:?xt=urn:btih:... o infoHash"
+              placeholderTextColor="#64748b"
+              value={manualMagnet}
+              onChangeText={setManualMagnet}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.rowWrap}>
+              <TouchableOpacity style={styles.primaryCta} onPress={launchManualP2P}>
+                <Ionicons name="play" size={15} color="#fff" />
+                <Text style={styles.primaryCtaText}>Abrir en reproductor</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryCta} onPress={() => copyMagnetUrl(manualMagnet.trim())}>
+                <Ionicons name="copy-outline" size={15} color="#fff" />
+                <Text style={styles.secondaryCtaText}>Copiar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {activeTab === 'ajustes' && (
           <View>
             <View style={styles.panel}>
               <KenjiLogo />
               <Text style={styles.panelSub}>
-                KenjiTV 1.9.4 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
+                KenjiTV 1.9.5 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
               </Text>
               <View style={styles.rowWrap}>
                 <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(false)}>
@@ -1512,9 +1660,10 @@ export default function App() {
       <View style={styles.tabBar}>
         {[
           { id: 'inicio', label: 'Inicio', icon: 'home' },
+          { id: 'buscar', label: 'Buscar', icon: 'search' },
           { id: 'peliculas', label: 'Peliculas', icon: 'film' },
-          { id: 'series', label: 'Series', icon: 'tv' },
-          { id: 'tv', label: 'TV en Vivo', icon: 'radio' },
+          { id: 'tv', label: 'TV', icon: 'radio' },
+          { id: 'p2p', label: 'P2P', icon: 'magnet' },
           { id: 'ajustes', label: 'Ajustes', icon: 'settings' },
         ].map((tab) => {
           const active = activeTab === tab.id;
@@ -1522,7 +1671,7 @@ export default function App() {
             <TouchableOpacity key={tab.id} style={styles.tabItem} onPress={() => setActiveTab(tab.id)}>
               <Ionicons
                 name={active ? tab.icon : `${tab.icon}-outline`}
-                size={20}
+                size={19}
                 color={active ? '#f43f5e' : '#64748b'}
               />
               <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1}>
@@ -1677,6 +1826,7 @@ export default function App() {
         <KenjiVideoPlayer
           stream={playerStream}
           title={selectedItem?.title}
+          bridgeUrl={bridgeUrl}
           onClose={() => setPlayerStream(null)}
           onExternalOpen={openStreamUrl}
           onCopyMagnet={copyMagnetUrl}
