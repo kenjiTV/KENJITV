@@ -3,14 +3,14 @@
     "name": "KenjiTV",
     "slug": "kenjitv",
     "owner": "kenjiih724s-team",
-    "version": "1.9.2",
+    "version": "1.9.3",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "**/*"
     ],
     "android": {
-      "versionCode": 10,
+      "versionCode": 11,
       "package": "com.kenjitv.app"
     },
     "ios": {
