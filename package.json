@@ -1,20 +1,22 @@
 {
   "name": "kenjitv",
-  "version": "1.9.2",
-  "main": "node_modules/expo/AppEntry.js",
+  "version": "1.9.5",
+  "main": "expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web"
   },
   "dependencies": {
+    "@expo/vector-icons": "^14.0.0",
+    "@react-native-async-storage/async-storage": "1.23.1",
     "expo": "~52.0.0",
     "expo-status-bar": "~2.0.0",
     "expo-video": "~2.0.0",
     "react": "18.3.1",
-    "react-native": "0.76.9",
-    "@expo/vector-icons": "~14.0.4",
-    "@react-native-async-storage/async-storage": "1.23.1"
-  }
+    "react-native": "0.76.5",
+    "react-native-webview": "13.12.4"
+  },
+  "private": true
 }
