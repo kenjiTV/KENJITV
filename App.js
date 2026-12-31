@@ -14,17 +14,19 @@ import {
   ActivityIndicator,
   Linking,
   Image,
+  Clipboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import KenjiLogo from './KenjiLogo';
 
-const ADDONS_KEY = '@kenjitv_addons_v5';
-const LIBRARY_KEY = '@kenjitv_library_v5';
-const HISTORY_KEY = '@kenjitv_history_v5';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v5';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v3';
+const ADDONS_KEY = '@kenjitv_addons_v7';
+const LIBRARY_KEY = '@kenjitv_library_v7';
+const HISTORY_KEY = '@kenjitv_history_v7';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v7';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v5';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v1';
 
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
@@ -154,6 +156,31 @@ function isDirectPlayableUrl(url) {
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) return false;
   return !trimmed.toLowerCase().startsWith('magnet:');
+}
+
+function buildMagnetFromStream(s) {
+  const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
+  if (rawUrl.toLowerCase().startsWith('magnet:')) return rawUrl;
+
+  const hash = String(s?.infoHash || '').trim();
+  if (!hash) return null;
+
+  const trackers = Array.isArray(s?.sources)
+    ? s.sources
+        .filter((src) => typeof src === 'string' && src.startsWith('tracker:'))
+        .map((src) => `&tr=${encodeURIComponent(src.replace(/^tracker:/i, ''))}`)
+        .join('')
+    : '';
+
+  return `magnet:?xt=urn:btih:${hash}${trackers}`;
+}
+
+function buildBridgeStreamUrl(bridgeUrl, infoHash, fileIdx) {
+  const cleanBridge = String(bridgeUrl || '').trim().replace(/\/+$/, '');
+  const hash = String(infoHash || '').trim();
+  if (!cleanBridge || !/^https?:\/\//i.test(cleanBridge) || !hash) return null;
+  const idxPart = typeof fileIdx === 'number' ? `/${fileIdx}` : '';
+  return `${cleanBridge}/${encodeURIComponent(hash)}${idxPart}`;
 }
 
 function buildStreamEndpoint(baseUrl, stremType, rawId, season = 1, episode = 1) {
@@ -350,8 +377,9 @@ async function fetchAddonCatalogItems(addon) {
   return results;
 }
 
-function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onProgress }) {
+function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onCopyMagnet, onProgress }) {
   const directUrl = isDirectPlayableUrl(stream?.url) ? stream.url.trim() : null;
+  const fallbackExternalUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
   const [playerState, setPlayerState] = useState(directUrl ? 'Cargando stream...' : 'Enlace P2P');
 
   const player = useVideoPlayer(directUrl || '', (p) => {
@@ -393,12 +421,27 @@ function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onProgress }
           <Ionicons name="magnet-outline" size={44} color="#38bdf8" style={{ marginBottom: 12 }} />
           <Text style={styles.playerSub}>{stream?.label || 'Stream P2P / Magnet'}</Text>
           <Text style={[styles.cardMeta, { textAlign: 'center', marginTop: 8, paddingHorizontal: 16 }]}>
-            Este addon devolvio un enlace P2P/magnet. El reproductor nativo no reproduce torrents; abrelo en tu app externa o usa un addon HTTP/Debrid.
+            Este addon devolvio un enlace P2P/magnet. Configura un Bridge HTTP o Debrid en Ajustes para reproducirlo dentro de KenjiTV, o abrelo en tu app externa.
           </Text>
-          {stream?.url ? (
-            <TouchableOpacity style={styles.extBtn} onPress={() => onExternalOpen(stream)}>
-              <Ionicons name="open-outline" size={16} color="#fff" />
-              <Text style={styles.primaryCtaText}>Abrir en reproductor / app</Text>
+          {fallbackExternalUrl ? (
+            <Text style={[styles.addonUrl, { marginTop: 10, paddingHorizontal: 16 }]} numberOfLines={2}>
+              {fallbackExternalUrl}
+            </Text>
+          ) : null}
+          <TouchableOpacity
+            style={styles.extBtn}
+            onPress={() => onExternalOpen({ ...stream, url: fallbackExternalUrl })}
+          >
+            <Ionicons name="open-outline" size={16} color="#fff" />
+            <Text style={styles.primaryCtaText}>Abrir en reproductor / app</Text>
+          </TouchableOpacity>
+          {fallbackExternalUrl ? (
+            <TouchableOpacity
+              style={[styles.secondaryCta, { marginTop: 10 }]}
+              onPress={() => onCopyMagnet(fallbackExternalUrl)}
+            >
+              <Ionicons name="copy-outline" size={15} color="#fff" />
+              <Text style={styles.secondaryCtaText}>Copiar enlace</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity style={[styles.secondaryCta, { marginTop: 12 }]} onPress={onClose}>
@@ -441,7 +484,7 @@ function KenjiVideoPlayer({ stream, title, onClose, onExternalOpen, onProgress }
           </View>
           <TouchableOpacity
             style={[styles.secondaryCta, { backgroundColor: '#0284c7', marginRight: 8 }]}
-            onPress={() => onExternalOpen(stream)}
+            onPress={() => onExternalOpen({ ...stream, url: directUrl })}
           >
             <Text style={styles.secondaryCtaText}>Externo</Text>
           </TouchableOpacity>
@@ -532,6 +575,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('inicio');
   const [addons, setAddons] = useState(INITIAL_ADDONS);
   const [m3uPlaylists, setM3uPlaylists] = useState(DEFAULT_M3U_PLAYLISTS);
+  const [bridgeUrl, setBridgeUrl] = useState('');
   const [m3uChannels, setM3uChannels] = useState([]);
   const [libraryIds, setLibraryIds] = useState(['local-1', 'local-2']);
   const [history, setHistory] = useState([]);
@@ -564,12 +608,13 @@ export default function App() {
   useEffect(() => {
     const hydrate = async () => {
       try {
-        const [a, l, h, r, m] = await Promise.all([
+        const [a, l, h, r, m, b] = await Promise.all([
           AsyncStorage.getItem(ADDONS_KEY),
           AsyncStorage.getItem(LIBRARY_KEY),
           AsyncStorage.getItem(HISTORY_KEY),
           AsyncStorage.getItem(REMOTE_CATALOG_KEY),
           AsyncStorage.getItem(M3U_URLS_KEY),
+          AsyncStorage.getItem(BRIDGE_URL_KEY),
         ]);
         if (a) {
           const parsed = JSON.parse(a);
@@ -591,6 +636,7 @@ export default function App() {
           const parsed = JSON.parse(m);
           if (Array.isArray(parsed) && parsed.length > 0) setM3uPlaylists(parsed);
         }
+        if (b) setBridgeUrl(b);
       } catch {
         // Mantiene estado inicial
       } finally {
@@ -609,6 +655,11 @@ export default function App() {
     if (!isLoaded) return;
     AsyncStorage.setItem(M3U_URLS_KEY, JSON.stringify(m3uPlaylists)).catch(() => {});
   }, [m3uPlaylists, isLoaded]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    AsyncStorage.setItem(BRIDGE_URL_KEY, bridgeUrl).catch(() => {});
+  }, [bridgeUrl, isLoaded]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -702,12 +753,11 @@ export default function App() {
             const data = await fetchJsonTimeout(url, 5500);
             const list = Array.isArray(data?.streams) ? data.streams : [];
             list.slice(0, 12).forEach((s, i) => {
-              const isHttp = typeof s.url === 'string' && /^https?:\/\//i.test(s.url.trim());
-              const magnetUrl = s.infoHash
-                ? `magnet:?xt=urn:btih:${String(s.infoHash).trim()}`
-                : typeof s.url === 'string' && s.url.trim().toLowerCase().startsWith('magnet:')
-                ? s.url.trim()
-                : null;
+              const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
+              const isHttp = /^https?:\/\//i.test(rawUrl);
+              const magnetUrl = buildMagnetFromStream(s);
+              const bridgeStreamUrl = !isHttp ? buildBridgeStreamUrl(bridgeUrl, s?.infoHash, s?.fileIdx) : null;
+              const playableOrExternal = isHttp ? rawUrl : bridgeStreamUrl || magnetUrl;
 
               fetched.push({
                 id: `rem-${addon.id}-${i}`,
@@ -717,10 +767,15 @@ export default function App() {
                   ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
                   : isHttp
                   ? 'HTTP/HLS'
+                  : bridgeStreamUrl
+                  ? 'Bridge HTTP'
                   : 'P2P',
                 speed: addon.name,
-                url: isHttp ? s.url.trim() : magnetUrl,
-                isP2P: !isHttp,
+                url: playableOrExternal,
+                magnetUrl,
+                infoHash: s?.infoHash || null,
+                sources: s?.sources || null,
+                isP2P: !isHttp && !bridgeStreamUrl,
               });
             });
           })
@@ -740,7 +795,7 @@ export default function App() {
       }
       setIsLoadingStreams(false);
     },
-    [addons]
+    [addons, bridgeUrl]
   );
 
   const openItemModal = (item) => {
@@ -906,14 +961,25 @@ export default function App() {
   };
 
   const openStreamUrl = async (stream) => {
-    if (!stream?.url) {
+    const targetUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
+    if (!targetUrl) {
       showToast('Stream sin enlace directo');
       return;
     }
     try {
-      await Linking.openURL(stream.url);
+      await Linking.openURL(targetUrl);
     } catch {
-      showToast('No se pudo abrir el enlace');
+      showToast('No se pudo abrir el enlace en una app externa');
+    }
+  };
+
+  const copyMagnetUrl = (url) => {
+    if (!url) return;
+    try {
+      Clipboard.setString(url);
+      showToast('Enlace copiado');
+    } catch {
+      showToast('No se pudo copiar');
     }
   };
 
@@ -1186,7 +1252,7 @@ export default function App() {
             <View style={styles.panel}>
               <KenjiLogo />
               <Text style={styles.panelSub}>
-                KenjiTV 1.9.0 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
+                KenjiTV 1.9.2 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
               </Text>
               <View style={styles.rowWrap}>
                 <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(false)}>
@@ -1202,6 +1268,22 @@ export default function App() {
                   <Text style={[styles.actionChipText, { color: '#fda4af' }]}>Limpiar cache</Text>
                 </TouchableOpacity>
               </View>
+            </View>
+
+            <View style={styles.panel}>
+              <Text style={styles.panelTitle}>Bridge HTTP P2P (opcional)</Text>
+              <Text style={styles.addonDesc}>
+                Si tienes un servidor HTTP que convierta infoHash en stream (ej. http://192.168.1.50:7000), pegalo aqui para reproducir P2P dentro del APK.
+              </Text>
+              <TextInput
+                style={[styles.input, { marginTop: 8 }]}
+                placeholder="https://tu-bridge.ejemplo.com"
+                placeholderTextColor="#64748b"
+                value={bridgeUrl}
+                onChangeText={setBridgeUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
             </View>
 
             <View style={styles.panel}>
@@ -1492,7 +1574,7 @@ export default function App() {
                             {s.size} • {s.speed}
                           </Text>
                         </TouchableOpacity>
-                        {s.url ? (
+                        {s.url || s.magnetUrl || s.infoHash ? (
                           <TouchableOpacity style={styles.extIcon} onPress={() => openStreamUrl(s)}>
                             <Ionicons name="open-outline" size={18} color="#38bdf8" />
                           </TouchableOpacity>
@@ -1525,6 +1607,7 @@ export default function App() {
           title={selectedItem?.title}
           onClose={() => setPlayerStream(null)}
           onExternalOpen={openStreamUrl}
+          onCopyMagnet={copyMagnetUrl}
           onProgress={(val) => recordHistory(selectedItem, playerStream, val)}
         />
       </Modal>
