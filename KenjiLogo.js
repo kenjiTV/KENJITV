@@ -4,10 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 export default function KenjiLogo({ small = false }) {
   const [imgFailed, setImgFailed] = useState(false);
-
+ 
   let localIcon = null;
   try {
-    localIcon = require('./assets/icon.png');
+    localIcon = require('./icon.png');
   } catch {
     localIcon = null;
   }
