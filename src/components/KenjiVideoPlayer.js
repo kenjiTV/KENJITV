@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   SafeAreaView,
   View,
@@ -12,6 +12,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { WebView } from 'react-native-webview';
 import KenjiLogo from '../../KenjiLogo';
+import {
+  HAS_NATIVE_MEDIA3,
+  Media3PlayerView,
+  seekMedia3,
+  setMedia3Volume,
+} from './Media3CoilNative';
 import {
   isDirectPlayableUrl,
   extractInfoHash,
@@ -55,6 +61,7 @@ export default function KenjiVideoPlayer({
       : null;
 
   const playableUri = directUrl || bridgeTarget || '';
+  const media3Ref = useRef(null);
 
   const [hudVisible, setHudVisible] = useState(true);
   const [locked, setLocked] = useState(false);
@@ -73,14 +80,14 @@ export default function KenjiVideoPlayer({
   const [selectedSub, setSelectedSub] = useState(null);
   const [selectedAudio, setSelectedAudio] = useState('Original');
 
-  const player = useVideoPlayer(playableUri, (p) => {
+  const player = useVideoPlayer(HAS_NATIVE_MEDIA3 ? '' : playableUri, (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 1;
-    if (playableUri) p.play();
+    if (!HAS_NATIVE_MEDIA3 && playableUri) p.play();
   });
 
   useEffect(() => {
-    if (!playableUri || !player) return;
+    if (HAS_NATIVE_MEDIA3 || !playableUri || !player) return;
     const statusSub = player.addListener('statusChange', (ev) => {
       if (ev.status === 'readyToPlay') {
         setPlayerState('Reproduciendo');
@@ -103,27 +110,30 @@ export default function KenjiVideoPlayer({
   }, [playableUri, player, paused]);
 
   const togglePlay = () => {
-    if (!player) return;
-    if (paused) {
-      player.play();
-      setPaused(false);
-    } else {
-      player.pause();
-      setPaused(true);
+    const nextPaused = !paused;
+    setPaused(nextPaused);
+    if (!HAS_NATIVE_MEDIA3 && player) {
+      if (nextPaused) player.pause();
+      else player.play();
     }
   };
 
   const seekBy = (deltaSec) => {
-    if (!player) return;
-    const next = Math.max(0, Math.min(duration || 0, (player.currentTime || 0) + deltaSec));
-    player.currentTime = next;
+    const next = Math.max(0, Math.min(duration || 0, currentTime + deltaSec));
     setCurrentTime(next);
+    if (HAS_NATIVE_MEDIA3) {
+      seekMedia3(media3Ref, next * 1000);
+    } else if (player) {
+      player.currentTime = next;
+    }
   };
 
   const cycleSpeed = () => {
     const nextIdx = (speedIdx + 1) % SPEED_MODES.length;
     setSpeedIdx(nextIdx);
-    if (player) player.playbackRate = SPEED_MODES[nextIdx];
+    if (!HAS_NATIVE_MEDIA3 && player) {
+      player.playbackRate = SPEED_MODES[nextIdx];
+    }
   };
 
   const cycleAspect = () => {
@@ -133,17 +143,23 @@ export default function KenjiVideoPlayer({
   const adjustVolume = (deltaPct) => {
     const nextPct = Math.max(0, Math.min(150, volumePct + deltaPct));
     setVolumePct(nextPct);
-    const gain = Math.min(1, nextPct / 100);
-    if (player) {
+    const gain = nextPct / 100;
+    if (HAS_NATIVE_MEDIA3) {
+      setMedia3Volume(media3Ref, gain, muted || nextPct === 0);
+    } else if (player) {
       player.muted = nextPct === 0 || muted;
-      player.volume = gain;
+      player.volume = Math.min(1, gain);
     }
   };
 
   const toggleMute = () => {
     const nextMuted = !muted;
     setMuted(nextMuted);
-    if (player) player.muted = nextMuted;
+    if (HAS_NATIVE_MEDIA3) {
+      setMedia3Volume(media3Ref, volumePct / 100, nextMuted);
+    } else if (player) {
+      player.muted = nextMuted;
+    }
   };
 
   const progressRatio = useMemo(() => {
@@ -263,13 +279,33 @@ export default function KenjiVideoPlayer({
           }
         }}
       >
-        <VideoView
-          player={player}
-          style={styles.fill}
-          nativeControls={false}
-          allowsFullscreen
-          contentFit={ASPECT_MODES[aspectIdx]}
-        />
+        {HAS_NATIVE_MEDIA3 && Media3PlayerView ? (
+          <Media3PlayerView
+            ref={media3Ref}
+            style={styles.fill}
+            sourceUrl={playableUri}
+            paused={paused}
+            speed={SPEED_MODES[speedIdx]}
+            onMedia3State={(ev) => {
+              const nativeEv = ev?.nativeEvent || {};
+              if (nativeEv.state) setPlayerState(nativeEv.state);
+              if (typeof nativeEv.positionMs === 'number') {
+                setCurrentTime(nativeEv.positionMs / 1000);
+              }
+              if (typeof nativeEv.durationMs === 'number' && nativeEv.durationMs > 0) {
+                setDuration(nativeEv.durationMs / 1000);
+              }
+            }}
+          />
+        ) : (
+          <VideoView
+            player={player}
+            style={styles.fill}
+            nativeControls={false}
+            allowsFullscreen
+            contentFit={ASPECT_MODES[aspectIdx]}
+          />
+        )}
 
         {hudVisible && (
           <TouchableOpacity
