@@ -4,7 +4,7 @@
     "slug": "kenjitv",
     "owner": "kenjiih724s-team",
     "version": "1.9.7",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "**/*"
@@ -15,6 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.kenjitv.app"
     },
     "plugins": [
