@@ -286,9 +286,7 @@ module.exports = function withKenjiMedia3Coil(config) {
     manifest['uses-feature'] = manifest['uses-feature'] || [];
 
     const ensureFeature = (name, required) => {
-      const exists = manifest['uses-feature'].some(
-        (f) => f.$?.['android:name'] === name
-      );
+      const exists = manifest['uses-feature'].some((f) => f.$?.['android:name'] === name);
       if (!exists) {
         manifest['uses-feature'].push({
           $: { 'android:name': name, 'android:required': String(required) },
