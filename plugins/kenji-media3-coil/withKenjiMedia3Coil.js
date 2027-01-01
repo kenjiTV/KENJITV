@@ -242,8 +242,6 @@ function patchAppGradle(androidRoot) {
   const snippet = [
     `    implementation "androidx.media3:media3-exoplayer:${MEDIA3_VERSION}"`,
     `    implementation "androidx.media3:media3-ui:${MEDIA3_VERSION}"`,
-    `    implementation "androidx.media3:media3-hls:${MEDIA3_VERSION}"`,
-    `    implementation "androidx.media3:media3-dash:${MEDIA3_VERSION}"`,
     `    implementation "io.coil-kt:coil:${COIL_VERSION}"`,
   ].join('\n');
 
