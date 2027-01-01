@@ -37,19 +37,20 @@ import {
   deduplicateAndSortStreams,
 } from './src/services/stremio';
 
-const ADDONS_KEY = '@kenjitv_addons_v15';
-const LIBRARY_KEY = '@kenjitv_library_v15';
-const HISTORY_KEY = '@kenjitv_history_v15';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v15';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v13';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v9';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v5';
+const ADDONS_KEY = '@kenjitv_addons_v16';
+const LIBRARY_KEY = '@kenjitv_library_v16';
+const HISTORY_KEY = '@kenjitv_history_v16';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v16';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v14';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v10';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v6';
 const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
 const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
 const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
+const AVATAR_COLORS = ['#e11d48', '#0284c7', '#7c3aed', '#0d9488', '#d97706'];
 
 const DEFAULT_M3U_PLAYLISTS = [
   {
@@ -210,6 +211,14 @@ const INITIAL_CATALOG = [
   },
 ];
 
+function getItemKind(item) {
+  const st = String(item?.stremType || '').toLowerCase();
+  const tp = String(item?.type || '').toLowerCase();
+  if (st === 'tv' || st === 'channel' || st === 'live' || tp === 'tv en vivo') return 'tv';
+  if (st === 'series' || st === 'anime' || st === 'show' || tp === 'serie') return 'series';
+  return 'movie';
+}
+
 function parseYearNumber(item) {
   const match = String(item?.year || '').match(/\b(19|20)\d{2}\b/);
   return match ? Number(match[0]) : 0;
@@ -218,7 +227,7 @@ function parseYearNumber(item) {
 function normalizeGenreLabel(item) {
   const raw = String(item?.genre || '').trim();
   if (!raw) return item?.sourceName || 'General';
-  const clean = raw
+  return raw
     .replace(/\bsci-?fi\b/i, 'Sci-Fi')
     .replace(/\baction\b/i, 'Accion')
     .replace(/\baccion\b/i, 'Accion')
@@ -231,28 +240,21 @@ function normalizeGenreLabel(item) {
     .replace(/\bthriller\b/i, 'Suspenso')
     .replace(/\bdrama\b/i, 'Drama')
     .replace(/\badventure\b/i, 'Aventura');
-  return clean;
 }
 
 function buildCategorySections(items, lowEndMode = false, currentYear = 2027) {
   if (!Array.isArray(items) || items.length === 0) return [];
-
   const sortedByYear = [...items].sort((a, b) => parseYearNumber(b) - parseYearNumber(a));
   const recentCutoff = currentYear - 1;
   const estrenos = sortedByYear.filter((item) => parseYearNumber(item) >= recentCutoff);
-  const estrenoItems = (estrenos.length > 0 ? estrenos : sortedByYear).slice(
-    0,
-    lowEndMode ? 18 : 36
-  );
+  const estrenoItems = (estrenos.length > 0 ? estrenos : sortedByYear).slice(0, lowEndMode ? 18 : 36);
 
   const byGenre = new Map();
   for (const item of sortedByYear) {
     const genre = normalizeGenreLabel(item);
     if (!byGenre.has(genre)) byGenre.set(genre, []);
     const bucket = byGenre.get(genre);
-    if (bucket.length < (lowEndMode ? 18 : 40)) {
-      bucket.push(item);
-    }
+    if (bucket.length < (lowEndMode ? 18 : 40)) bucket.push(item);
   }
 
   const genreSections = Array.from(byGenre.entries())
@@ -260,10 +262,105 @@ function buildCategorySections(items, lowEndMode = false, currentYear = 2027) {
     .slice(0, lowEndMode ? 8 : 14)
     .map(([title, data]) => ({ key: `cat-${title}`, title, data, isPremier: false }));
 
-  return [
-    { key: 'estrenos', title: 'Estrenos', data: estrenoItems, isPremier: true },
-    ...genreSections,
-  ];
+  return [{ key: 'estrenos', title: 'Estrenos', data: estrenoItems, isPremier: true }, ...genreSections];
+}
+
+function buildFallbackEpisodes(seasonNum = 1, count = 12) {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `s${seasonNum}-e${idx + 1}`,
+    season: seasonNum,
+    episode: idx + 1,
+    title: `Episode ${idx + 1}`,
+    released: '',
+    overview: 'Selecciona este episodio para buscar enlaces disponibles.',
+    thumbnail: '',
+  }));
+}
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'KT';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+async function fetchSeriesMetaVideos(rawId, fallbackPoster = '') {
+  if (!rawId || !rawId.startsWith('tt')) {
+    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
+  }
+  const url = `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(rawId)}.json`;
+  const res = await fetchJsonDetailed(url, 6500);
+  const videos = Array.isArray(res?.data?.meta?.videos) ? res.data.meta.videos : [];
+  if (videos.length === 0) {
+    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
+  }
+
+  const map = new Map();
+  for (const v of videos) {
+    const sNum = Number(v?.season ?? 1);
+    const eNum = Number(v?.episode ?? 1);
+    if (!Number.isFinite(sNum) || !Number.isFinite(eNum) || eNum <= 0) continue;
+    if (!map.has(sNum)) map.set(sNum, []);
+    map.get(sNum).push({
+      id: v?.id || `${rawId}:${sNum}:${eNum}`,
+      season: sNum,
+      episode: eNum,
+      title: v?.name || v?.title || `Episode ${eNum}`,
+      released: String(v?.released || '').slice(0, 10),
+      overview: v?.overview || v?.description || '',
+      thumbnail: v?.thumbnail || fallbackPoster || '',
+    });
+  }
+
+  const seasons = Array.from(map.keys()).sort((a, b) => a - b);
+  const episodesBySeason = {};
+  for (const s of seasons) {
+    episodesBySeason[s] = map.get(s).sort((a, b) => a.episode - b.episode);
+  }
+  return {
+    seasons: seasons.length > 0 ? seasons : [1],
+    episodesBySeason: seasons.length > 0 ? episodesBySeason : { 1: buildFallbackEpisodes(1) },
+  };
+}
+
+async function fetchMovieMetaDetails(rawId, fallbackItem) {
+  const empty = {
+    runtime: fallbackItem?.duration || '2h 00m',
+    genres: [normalizeGenreLabel(fallbackItem)],
+    cast: [],
+    description: fallbackItem?.description || '',
+    backdrop: fallbackItem?.backdrop || '',
+  };
+  if (!rawId || !rawId.startsWith('tt')) return empty;
+
+  const url = `https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(rawId)}.json`;
+  const res = await fetchJsonDetailed(url, 6500);
+  const meta = res?.data?.meta;
+  if (!meta) return empty;
+
+  const rawCast = Array.isArray(meta.cast) ? meta.cast : [];
+  const cast = rawCast.slice(0, 8).map((person, idx) => {
+    const name = typeof person === 'string' ? person : person?.name || `Actor ${idx + 1}`;
+    return {
+      id: `cast-${idx}`,
+      name,
+      initials: getInitials(name),
+      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+    };
+  });
+
+  const genres =
+    Array.isArray(meta.genres) && meta.genres.length > 0
+      ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g }))
+      : empty.genres;
+
+  return {
+    runtime: meta.runtime || empty.runtime,
+    genres,
+    cast,
+    description: meta.description || empty.description,
+    backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop,
+  };
 }
 
 async function runInBatches(items, batchSize, worker) {
@@ -353,9 +450,7 @@ async function loadPlaylistSafe(playlist, lowEndMode) {
       const capped = list.slice(0, cap);
       return { items: capped, status: `${capped.length} canales` };
     }
-  } catch {
-    // Respaldo directo
-  }
+  } catch {}
 
   try {
     const controller = new AbortController();
@@ -402,18 +497,11 @@ const PosterCard = React.memo(function PosterCard({
         ]}
       >
         {showImage ? (
-          <CoilPosterImage
-            uri={item.poster}
-            style={styles.fillImg}
-            resizeMode="cover"
-            onError={() => setImgFailed(true)}
-          />
+          <CoilPosterImage uri={item.poster} style={styles.fillImg} resizeMode="cover" onError={() => setImgFailed(true)} />
         ) : (
           <View style={styles.posterPlaceholder}>
             <Ionicons name="tv-outline" size={24} color="#e2e8f0" />
-            <Text style={styles.placeholderTitle} numberOfLines={2}>
-              {item.title}
-            </Text>
+            <Text style={styles.placeholderTitle} numberOfLines={2}>{item.title}</Text>
           </View>
         )}
 
@@ -423,41 +511,26 @@ const PosterCard = React.memo(function PosterCard({
             size={11}
             color={showEstrenoBadge || item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'}
           />
-          <Text
-            style={[
-              styles.ratingText,
-              (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' },
-            ]}
-          >
+          <Text style={[styles.ratingText, (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' }]}>
             {showEstrenoBadge ? 'ESTRENO' : item.rating}
           </Text>
         </View>
 
         {onToggleLib && (
           <TouchableOpacity style={styles.favBtn} onPress={() => onToggleLib(item.id)}>
-            <Ionicons
-              name={inLib ? 'heart' : 'heart-outline'}
-              size={15}
-              color={inLib ? '#f43f5e' : '#fff'}
-            />
+            <Ionicons name={inLib ? 'heart' : 'heart-outline'} size={15} color={inLib ? '#f43f5e' : '#fff'} />
           </TouchableOpacity>
         )}
 
         {!lowEndMode && (
           <View style={styles.sourcePill}>
-            <Text style={styles.sourcePillText} numberOfLines={1}>
-              {item.sourceName || item.type}
-            </Text>
+            <Text style={styles.sourcePillText} numberOfLines={1}>{item.sourceName || item.type}</Text>
           </View>
         )}
       </View>
 
-      <Text style={styles.cardTitle} numberOfLines={1}>
-        {item.title}
-      </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {item.year} • {normalizeGenreLabel(item)}
-      </Text>
+      <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
+      <Text style={styles.cardMeta} numberOfLines={1}>{item.year} • {normalizeGenreLabel(item)}</Text>
     </TouchableOpacity>
   );
 });
@@ -477,10 +550,7 @@ const CategoryHubSection = React.memo(function CategoryHubSection({
   emptyLabel,
 }) {
   const sections = useMemo(() => buildCategorySections(items, lowEndMode), [items, lowEndMode]);
-  const activeSection = useMemo(
-    () => sections.find((s) => s.key === selectedCategory) || null,
-    [sections, selectedCategory]
-  );
+  const activeSection = useMemo(() => sections.find((s) => s.key === selectedCategory) || null, [sections, selectedCategory]);
 
   if (items.length === 0) {
     return (
@@ -492,39 +562,19 @@ const CategoryHubSection = React.memo(function CategoryHubSection({
 
   return (
     <View style={styles.body}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.catFilterBar}
-        contentContainerStyle={styles.catFilterContent}
-      >
-        <TouchableOpacity
-          style={[styles.chip, !selectedCategory && styles.chipActive]}
-          onPress={() => onSelectCategory(null)}
-        >
-          <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>
-            Todas ({sections.length})
-          </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
+        <TouchableOpacity style={[styles.chip, !selectedCategory && styles.chipActive]} onPress={() => onSelectCategory(null)}>
+          <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>Todas ({sections.length})</Text>
         </TouchableOpacity>
         {sections.map((sec) => {
           const active = selectedCategory === sec.key;
           return (
             <TouchableOpacity
               key={sec.key}
-              style={[
-                styles.chip,
-                sec.isPremier && styles.premierChip,
-                active && styles.chipActive,
-              ]}
+              style={[styles.chip, sec.isPremier && styles.premierChip, active && styles.chipActive]}
               onPress={() => onSelectCategory(sec.key)}
             >
-              <Text
-                style={[
-                  styles.chipText,
-                  sec.isPremier && styles.premierChipText,
-                  active && styles.chipTextActive,
-                ]}
-              >
+              <Text style={[styles.chipText, sec.isPremier && styles.premierChipText, active && styles.chipTextActive]}>
                 {sec.title} ({sec.data.length})
               </Text>
             </TouchableOpacity>
@@ -620,6 +670,11 @@ export default function App() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
+  const [seriesSeasons, setSeriesSeasons] = useState([1]);
+  const [episodesBySeason, setEpisodesBySeason] = useState({ 1: buildFallbackEpisodes(1) });
+  const [movieMeta, setMovieMeta] = useState(null);
+  const [expandedPlot, setExpandedPlot] = useState(false);
+  const [isLoadingMeta, setIsLoadingMeta] = useState(false);
   const [resolvedStreams, setResolvedStreams] = useState([]);
   const [resolvedSubtitles, setResolvedSubtitles] = useState([]);
   const [streamStatusNote, setStreamStatusNote] = useState('');
@@ -640,11 +695,7 @@ export default function App() {
 
   const toastTimerRef = useRef(null);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   useEffect(() => {
     const hydrate = async () => {
@@ -660,55 +711,25 @@ export default function App() {
           AsyncStorage.getItem(DEVICE_MODE_KEY),
           AsyncStorage.getItem(LOW_END_KEY),
         ]);
-        if (a) {
-          const parsed = JSON.parse(a);
-          if (Array.isArray(parsed) && parsed.length > 0) setAddons(parsed);
-        }
+        if (a) { const p = JSON.parse(a); if (Array.isArray(p) && p.length > 0) setAddons(p); }
         if (l) setLibraryIds(JSON.parse(l));
         if (h) setHistory(JSON.parse(h));
         if (r) setRemoteCatalog(JSON.parse(r));
-        if (m) {
-          const parsed = JSON.parse(m);
-          if (Array.isArray(parsed) && parsed.length > 0) setM3uPlaylists(parsed);
-        }
+        if (m) { const p = JSON.parse(m); if (Array.isArray(p) && p.length > 0) setM3uPlaylists(p); }
         if (b) setBridgeUrl(b);
         if (s) setLastSyncAt(Number(s) || 0);
         if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
         if (le === 'true') setLowEndMode(true);
-      } catch {
-        // Mantiene estado inicial
-      } finally {
-        setIsLoaded(true);
-      }
+      } catch {} finally { setIsLoaded(true); }
     };
     hydrate();
   }, []);
 
-  useEffect(() => {
-    if (!isLoaded) return;
-    AsyncStorage.setItem(ADDONS_KEY, JSON.stringify(addons)).catch(() => {});
-  }, [addons, isLoaded]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    AsyncStorage.setItem(M3U_URLS_KEY, JSON.stringify(m3uPlaylists)).catch(() => {});
-  }, [m3uPlaylists, isLoaded]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    AsyncStorage.setItem(BRIDGE_URL_KEY, bridgeUrl).catch(() => {});
-  }, [bridgeUrl, isLoaded]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryIds)).catch(() => {});
-  }, [libraryIds, isLoaded]);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-    AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {});
-  }, [history, isLoaded]);
-
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(ADDONS_KEY, JSON.stringify(addons)).catch(() => {}); }, [addons, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(M3U_URLS_KEY, JSON.stringify(m3uPlaylists)).catch(() => {}); }, [m3uPlaylists, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(BRIDGE_URL_KEY, bridgeUrl).catch(() => {}); }, [bridgeUrl, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryIds)).catch(() => {}); }, [libraryIds, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {}); }, [history, isLoaded]);
   useEffect(() => {
     if (!isLoaded) return;
     const cap = lowEndMode ? 600 : 1800;
@@ -727,14 +748,10 @@ export default function App() {
         } else {
           await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
         }
-      } catch {
-        // Fallback silencioso
-      }
+      } catch {}
     };
     syncOrientation();
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [playerStream, isTvMode, isLoaded, deviceMode]);
 
   const showToast = useCallback((msg) => {
@@ -745,17 +762,13 @@ export default function App() {
 
   const selectDeviceMode = async (mode) => {
     setDeviceMode(mode);
-    try {
-      await AsyncStorage.setItem(DEVICE_MODE_KEY, mode);
-    } catch {}
+    try { await AsyncStorage.setItem(DEVICE_MODE_KEY, mode); } catch {}
     showToast(mode === 'tv' ? 'Modo Android TV guardado' : 'Modo Celular guardado');
   };
 
   const toggleLowEndMode = async (val) => {
     setLowEndMode(val);
-    try {
-      await AsyncStorage.setItem(LOW_END_KEY, String(val));
-    } catch {}
+    try { await AsyncStorage.setItem(LOW_END_KEY, String(val)); } catch {}
     showToast(val ? 'Modo ahorro (gama baja) activado' : 'Modo estándar activado');
   };
 
@@ -768,15 +781,8 @@ export default function App() {
 
       const manifestRes = await fetchJsonDetailed(addon.url, lowEndMode ? 5500 : 8000);
       const manifest = manifestRes.ok ? manifestRes.data : null;
-
-      const catalogs =
-        (Array.isArray(manifest?.catalogs) && manifest.catalogs.length > 0
-          ? manifest.catalogs
-          : addon.catalogs) || [];
-
-      if (catalogs.length === 0) {
-        return { items: [], status: manifestRes.ok ? 'Sin catálogo' : manifestRes.status || 'Error' };
-      }
+      const catalogs = (Array.isArray(manifest?.catalogs) && manifest.catalogs.length > 0 ? manifest.catalogs : addon.catalogs) || [];
+      if (catalogs.length === 0) return { items: [], status: manifestRes.ok ? 'Sin catálogo' : manifestRes.status || 'Error' };
 
       const results = [];
       const seen = new Set();
@@ -799,11 +805,7 @@ export default function App() {
           if (!catRes.ok) continue;
           okCount += 1;
 
-          const metas =
-            (Array.isArray(catRes.data?.metas) && catRes.data.metas) ||
-            (Array.isArray(catRes.data?.items) && catRes.data.items) ||
-            [];
-
+          const metas = (Array.isArray(catRes.data?.metas) && catRes.data.metas) || (Array.isArray(catRes.data?.items) && catRes.data.items) || [];
           if (metas.length === 0) break;
 
           for (let i = 0; i < Math.min(metas.length, maxPerPage); i += 1) {
@@ -840,13 +842,7 @@ export default function App() {
         }
       }
 
-      const status =
-        results.length > 0
-          ? `${results.length} títulos`
-          : okCount > 0
-          ? '0 títulos'
-          : manifestRes.status || 'Error';
-
+      const status = results.length > 0 ? `${results.length} títulos` : okCount > 0 ? '0 títulos' : manifestRes.status || 'Error';
       return { items: results, status };
     },
     [lowEndMode]
@@ -855,35 +851,22 @@ export default function App() {
   const syncCatalogAddons = useCallback(
     async (force = false, silent = false) => {
       const now = Date.now();
-      if (
-        !force &&
-        lastSyncAt &&
-        now - lastSyncAt < SYNC_TTL_MS &&
-        (remoteCatalog.length > 0 || m3uChannels.length > 0)
-      ) {
-        return;
-      }
+      if (!force && lastSyncAt && now - lastSyncAt < SYNC_TTL_MS && (remoteCatalog.length > 0 || m3uChannels.length > 0)) return;
 
       setIsSyncing(true);
       const enabledAddons = addons.filter((a) => a.enabled);
       const enabledM3u = m3uPlaylists.filter((m) => m.enabled);
       const concurrency = lowEndMode ? 2 : 3;
 
-      const perAddon = await runInBatches(enabledAddons, concurrency, (addon) =>
-        fetchAddonCatalogWithStatus(addon)
-      );
+      const perAddon = await runInBatches(enabledAddons, concurrency, (addon) => fetchAddonCatalogWithStatus(addon));
       const perM3u = await runInBatches(enabledM3u, 2, (pl) => loadPlaylistSafe(pl, lowEndMode));
 
       const nextAddonStatus = {};
-      enabledAddons.forEach((addon, idx) => {
-        nextAddonStatus[addon.id] = perAddon[idx]?.status || 'OK';
-      });
+      enabledAddons.forEach((addon, idx) => { nextAddonStatus[addon.id] = perAddon[idx]?.status || 'OK'; });
       setAddonStatusMap(nextAddonStatus);
 
       const nextM3uStatus = {};
-      enabledM3u.forEach((pl, idx) => {
-        nextM3uStatus[pl.id] = perM3u[idx]?.status || 'OK';
-      });
+      enabledM3u.forEach((pl, idx) => { nextM3uStatus[pl.id] = perM3u[idx]?.status || 'OK'; });
       setM3uStatusMap(nextM3uStatus);
 
       const merged = perAddon.flatMap((x) => x.items || []);
@@ -896,33 +879,16 @@ export default function App() {
       AsyncStorage.setItem(LAST_SYNC_KEY, String(now)).catch(() => {});
       setIsSyncing(false);
 
-      if (!silent) {
-        showToast(`${merged.length} titulos • ${mergedM3u.length} TV`);
-      }
+      if (!silent) showToast(`${merged.length} titulos • ${mergedM3u.length} TV`);
     },
-    [
-      addons,
-      m3uPlaylists,
-      lastSyncAt,
-      remoteCatalog.length,
-      m3uChannels.length,
-      lowEndMode,
-      fetchAddonCatalogWithStatus,
-      showToast,
-    ]
+    [addons, m3uPlaylists, lastSyncAt, remoteCatalog.length, m3uChannels.length, lowEndMode, fetchAddonCatalogWithStatus, showToast]
   );
 
-  useEffect(() => {
-    if (!isLoaded) return;
-    syncCatalogAddons(false, true);
-  }, [isLoaded, syncCatalogAddons]);
+  useEffect(() => { if (isLoaded) syncCatalogAddons(false, true); }, [isLoaded, syncCatalogAddons]);
 
   useEffect(() => {
     const q = searchQuery.trim();
-    if (activeTab !== 'buscar' || q.length < 2) {
-      setSearchResults([]);
-      return;
-    }
+    if (activeTab !== 'buscar' || q.length < 2) { setSearchResults([]); return; }
     const timer = setTimeout(async () => {
       setIsSearchingRemote(true);
       const catalogAddons = addons.filter((a) => a.enabled);
@@ -936,6 +902,7 @@ export default function App() {
   const loadStreamsForItem = useCallback(
     async (item, sNum = 1, eNum = 1) => {
       if (!item) return;
+      const kind = getItemKind(item);
       setIsLoadingStreams(true);
       setStreamStatusNote('');
       setResolvedSubtitles([]);
@@ -944,9 +911,9 @@ export default function App() {
       const subtitleAddons = lowEndMode ? [] : addons.filter((a) => addonSupportsSubtitles(a));
       const fetched = [];
 
-      if (item.stremType !== 'tv' && item.rawId && item.stremType) {
+      if (kind !== 'tv' && item.rawId) {
         await runInBatches(streamAddons, lowEndMode ? 2 : 3, async (addon) => {
-          const url = buildStreamEndpoint(addon.url, item.stremType, item.rawId, sNum, eNum);
+          const url = buildStreamEndpoint(addon.url, kind, item.rawId, sNum, eNum);
           const res = await fetchJsonDetailed(url, lowEndMode ? 5500 : 8000);
           const list = Array.isArray(res.data?.streams) ? res.data.streams : [];
           list.slice(0, lowEndMode ? 8 : 15).forEach((s, i) => {
@@ -954,25 +921,16 @@ export default function App() {
             const isDirectHttp = /^https?:\/\//i.test(rawUrl);
             const magnetUrl = buildMagnetFromStream(s);
             const infoHash = extractInfoHash(s);
-            const bridgeStreamUrl = !isDirectHttp
-              ? buildBridgeStreamUrl(bridgeUrl, infoHash, s?.fileIdx)
-              : null;
+            const bridgeStreamUrl = !isDirectHttp ? buildBridgeStreamUrl(bridgeUrl, infoHash, s?.fileIdx) : null;
             const isBridge = Boolean(!isDirectHttp && bridgeStreamUrl);
             const playableOrExternal = isDirectHttp ? rawUrl : bridgeStreamUrl || magnetUrl;
-
             if (!playableOrExternal) return;
 
             fetched.push({
               id: `rem-${addon.id}-${i}`,
               addonId: addon.id,
               label: s.title || s.name || `${addon.name} Stream`,
-              size: s.behaviorHints?.videoSize
-                ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
-                : isDirectHttp
-                ? 'HTTP/HLS'
-                : isBridge
-                ? 'Bridge HTTP'
-                : 'P2P',
+              size: s.behaviorHints?.videoSize ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB` : isDirectHttp ? 'HTTP/HLS' : isBridge ? 'Bridge HTTP' : 'P2P',
               speed: addon.name,
               url: playableOrExternal,
               magnetUrl,
@@ -988,7 +946,7 @@ export default function App() {
 
         if (subtitleAddons.length > 0) {
           const subsNested = await runInBatches(subtitleAddons, 2, async (addon) => {
-            const subUrl = buildSubtitlesEndpoint(addon.url, item.stremType, item.rawId, sNum, eNum);
+            const subUrl = buildSubtitlesEndpoint(addon.url, kind, item.rawId, sNum, eNum);
             const res = await fetchJsonDetailed(subUrl, 6000);
             const list = Array.isArray(res.data?.subtitles) ? res.data.subtitles : [];
             return list.slice(0, 15).map((sub, idx) => ({
@@ -1004,8 +962,7 @@ export default function App() {
 
       const combined = deduplicateAndSortStreams([...fetched, ...baseStreams]);
       setResolvedStreams(combined);
-
-      if (combined.length === 0 && item.stremType !== 'tv') {
+      if (combined.length === 0 && kind !== 'tv') {
         setStreamStatusNote(
           streamAddons.length === 0
             ? 'No hay addons activos en Ajustes.'
@@ -1018,14 +975,44 @@ export default function App() {
   );
 
   const openItemModal = useCallback(
-    (item) => {
+    async (item) => {
       setSelectedItem(item);
-      setSeason(1);
-      setEpisode(1);
       setPlayerStream(null);
-      loadStreamsForItem(item, 1, 1);
+      setExpandedPlot(false);
+      setMovieMeta(null);
+      const kind = getItemKind(item);
+      const initialSeason = 1;
+      const initialEp = 1;
+      setSeason(initialSeason);
+      setEpisode(initialEp);
+
+      if (kind === 'series') {
+        setIsLoadingMeta(true);
+        const meta = await fetchSeriesMetaVideos(item.rawId, item.backdrop || item.poster);
+        setSeriesSeasons(meta.seasons);
+        setEpisodesBySeason(meta.episodesBySeason);
+        const defaultSeason = meta.seasons.includes(1) ? 1 : meta.seasons[0] || 1;
+        const firstEp = meta.episodesBySeason[defaultSeason]?.[0]?.episode || 1;
+        setSeason(defaultSeason);
+        setEpisode(firstEp);
+        setIsLoadingMeta(false);
+        loadStreamsForItem(item, defaultSeason, firstEp);
+      } else if (kind === 'movie') {
+        setIsLoadingMeta(true);
+        const meta = await fetchMovieMetaDetails(item.rawId, item);
+        setMovieMeta(meta);
+        setIsLoadingMeta(false);
+        loadStreamsForItem(item, initialSeason, initialEp);
+      } else {
+        loadStreamsForItem(item, initialSeason, initialEp);
+      }
     },
     [loadStreamsForItem]
+  );
+
+  const currentSeasonEpisodes = useMemo(
+    () => episodesBySeason[season] || buildFallbackEpisodes(season),
+    [episodesBySeason, season]
   );
 
   const combinedCatalog = useMemo(() => {
@@ -1036,25 +1023,25 @@ export default function App() {
       if (item.sourceAddonId && !enabledIds.has(item.sourceAddonId)) return;
       map.set(item.id, item);
     });
-    m3uChannels.forEach((ch) => {
-      if (!ch?.id || map.has(ch.id)) return;
-      map.set(ch.id, ch);
-    });
-    INITIAL_CATALOG.forEach((item) => {
-      if (!map.has(item.id)) map.set(item.id, item);
-    });
+    m3uChannels.forEach((ch) => { if (!ch?.id || map.has(ch.id)) return; map.set(ch.id, ch); });
+    INITIAL_CATALOG.forEach((item) => { if (!map.has(item.id)) map.set(item.id, item); });
     return Array.from(map.values());
   }, [remoteCatalog, m3uChannels, addons]);
 
-  const moviesList = useMemo(() => combinedCatalog.filter((i) => i.type === 'Pelicula'), [combinedCatalog]);
-  const seriesList = useMemo(() => combinedCatalog.filter((i) => i.type === 'Serie'), [combinedCatalog]);
+  const moviesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'movie'), [combinedCatalog]);
+  const seriesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'series'), [combinedCatalog]);
   const liveList = useMemo(
-    () =>
-      combinedCatalog
-        .filter((i) => i.type === 'TV en Vivo')
-        .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
+    () => combinedCatalog.filter((i) => getItemKind(i) === 'tv').sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
     [combinedCatalog]
   );
+
+  const similarMovies = useMemo(() => {
+    if (!selectedItem || getItemKind(selectedItem) !== 'movie') return [];
+    const targetGenre = normalizeGenreLabel(selectedItem);
+    const sameGenre = moviesList.filter((m) => m.id !== selectedItem.id && normalizeGenreLabel(m) === targetGenre);
+    const pool = sameGenre.length > 0 ? sameGenre : moviesList.filter((m) => m.id !== selectedItem.id);
+    return pool.slice(0, lowEndMode ? 6 : 12);
+  }, [selectedItem, moviesList, lowEndMode]);
 
   const filteredLiveList = useMemo(() => {
     if (liveFilter === 'PR') return liveList.filter((c) => c.priority === 0);
@@ -1067,118 +1054,57 @@ export default function App() {
     const base = q.length >= 2 && searchResults.length > 0 ? searchResults : combinedCatalog;
     return base.filter((item) => {
       const okType = selectedType === 'Todos' || item.type === selectedType;
-      const okQuery =
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.genre.toLowerCase().includes(q) ||
-        (item.sourceName || '').toLowerCase().includes(q);
+      const okQuery = !q || item.title.toLowerCase().includes(q) || item.genre.toLowerCase().includes(q) || (item.sourceName || '').toLowerCase().includes(q);
       return okType && okQuery;
     });
   }, [combinedCatalog, searchResults, searchQuery, selectedType]);
 
-  const libraryItems = useMemo(
-    () => combinedCatalog.filter((i) => libraryIds.includes(i.id)),
-    [combinedCatalog, libraryIds]
-  );
+  const libraryItems = useMemo(() => combinedCatalog.filter((i) => libraryIds.includes(i.id)), [combinedCatalog, libraryIds]);
 
   const toggleAddon = (id) => setAddons((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
-  const removeAddon = (id) => {
-    setAddons((prev) => prev.filter((a) => a.id !== id));
-    showToast('Addon eliminado');
-  };
-
+  const removeAddon = (id) => { setAddons((prev) => prev.filter((a) => a.id !== id)); showToast('Addon eliminado'); };
   const toggleM3u = (id) => setM3uPlaylists((prev) => prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)));
-  const removeM3u = (id) => {
-    setM3uPlaylists((prev) => prev.filter((m) => m.id !== id));
-    showToast('Lista M3U eliminada');
-  };
+  const removeM3u = (id) => { setM3uPlaylists((prev) => prev.filter((m) => m.id !== id)); showToast('Lista M3U eliminada'); };
 
   const handleAddM3u = async () => {
     const trimmed = m3uUrl.trim();
-    if (!/^https?:\/\//i.test(trimmed)) {
-      showToast('URL M3U invalida');
-      return;
-    }
-    const newPl = {
-      id: `m3u-${Date.now()}`,
-      name: m3uName.trim() || 'Lista M3U',
-      url: trimmed,
-      enabled: true,
-    };
+    if (!/^https?:\/\//i.test(trimmed)) { showToast('URL M3U invalida'); return; }
+    const newPl = { id: `m3u-${Date.now()}`, name: m3uName.trim() || 'Lista M3U', url: trimmed, enabled: true };
     setM3uPlaylists((prev) => [newPl, ...prev]);
     setM3uUrl('');
     setM3uName('');
     showToast('Cargando M3U...');
     const res = await loadPlaylistSafe(newPl, lowEndMode);
     setM3uStatusMap((prev) => ({ ...prev, [newPl.id]: res.status }));
-    if (res.items.length > 0) {
-      setM3uChannels((prev) => [...res.items, ...prev]);
-      showToast(`${res.items.length} canales cargados`);
-    } else {
-      showToast(`M3U: ${res.status}`);
-    }
+    if (res.items.length > 0) { setM3uChannels((prev) => [...res.items, ...prev]); showToast(`${res.items.length} canales cargados`); }
+    else showToast(`M3U: ${res.status}`);
   };
 
-  const resetAddons = () => {
-    setAddons(INITIAL_ADDONS);
-    setM3uPlaylists(DEFAULT_M3U_PLAYLISTS);
-    showToast('Addons y M3U restaurados');
-  };
-
+  const resetAddons = () => { setAddons(INITIAL_ADDONS); setM3uPlaylists(DEFAULT_M3U_PLAYLISTS); showToast('Addons y M3U restaurados'); };
   const clearCache = async () => {
-    setRemoteCatalog([]);
-    setM3uChannels([]);
-    setHistory([]);
-    setLastSyncAt(0);
-    await Promise.all([
-      AsyncStorage.removeItem(REMOTE_CATALOG_KEY),
-      AsyncStorage.removeItem(HISTORY_KEY),
-      AsyncStorage.removeItem(LAST_SYNC_KEY),
-    ]).catch(() => {});
+    setRemoteCatalog([]); setM3uChannels([]); setHistory([]); setLastSyncAt(0);
+    await Promise.all([AsyncStorage.removeItem(REMOTE_CATALOG_KEY), AsyncStorage.removeItem(HISTORY_KEY), AsyncStorage.removeItem(LAST_SYNC_KEY)]).catch(() => {});
     showToast('Cache limpiada');
   };
 
-  const toggleLibrary = useCallback(
-    (id) => {
-      setLibraryIds((prev) => {
-        const exists = prev.includes(id);
-        showToast(exists ? 'Quitado de Lista' : 'Guardado en Lista');
-        return exists ? prev.filter((x) => x !== id) : [...prev, id];
-      });
-    },
-    [showToast]
-  );
+  const toggleLibrary = useCallback((id) => {
+    setLibraryIds((prev) => {
+      const exists = prev.includes(id);
+      showToast(exists ? 'Quitado de Lista' : 'Guardado en Lista');
+      return exists ? prev.filter((x) => x !== id) : [...prev, id];
+    });
+  }, [showToast]);
 
   const recordHistory = (item, stream, nextProgress = 0.25) => {
     if (!item?.id) return;
-    setHistory((prev) => {
-      const rest = prev.filter((h) => h.id !== item.id);
-      return [
-        {
-          id: item.id,
-          title: item.title,
-          poster: item.poster,
-          color: item.color,
-          streamLabel: stream?.label || 'Stream',
-          progress: nextProgress,
-        },
-        ...rest,
-      ].slice(0, lowEndMode ? 5 : 10);
-    });
+    setHistory((prev) => [{ id: item.id, title: item.title, poster: item.poster, color: item.color, streamLabel: stream?.label || 'Stream', progress: nextProgress }, ...prev.filter((h) => h.id !== item.id)].slice(0, lowEndMode ? 5 : 10));
   };
 
   const handleInstallAddon = async () => {
-    setUrlError('');
-    setUrlSuccess('');
+    setUrlError(''); setUrlSuccess('');
     const trimmed = addonUrl.trim();
-    if (!/^https?:\/\//i.test(trimmed)) {
-      setUrlError('Usa una URL valida con http:// o https://');
-      return;
-    }
-    if (addons.some((a) => a.url.toLowerCase() === trimmed.toLowerCase())) {
-      setUrlError('Ese addon ya esta instalado.');
-      return;
-    }
+    if (!/^https?:\/\//i.test(trimmed)) { setUrlError('Usa una URL valida con http:// o https://'); return; }
+    if (addons.some((a) => a.url.toLowerCase() === trimmed.toLowerCase())) { setUrlError('Ese addon ya esta instalado.'); return; }
     setIsInstalling(true);
     const res = await fetchJsonDetailed(trimmed, 8000);
     setIsInstalling(false);
@@ -1197,72 +1123,39 @@ export default function App() {
       catalogs: Array.isArray(manifest?.catalogs) ? manifest.catalogs : [],
     };
     setAddons((prev) => [newAddon, ...prev]);
-    setAddonUrl('');
-    setAddonName('');
+    setAddonUrl(''); setAddonName('');
     setUrlSuccess(`Instalado: ${newAddon.name}`);
   };
 
   const openStreamUrl = async (stream) => {
     const targetUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
-    if (!targetUrl) {
-      showToast('Stream sin enlace directo');
-      return;
-    }
-    try {
-      await Linking.openURL(targetUrl);
-    } catch {
-      showToast('No se pudo abrir en app externa');
-    }
+    if (!targetUrl) { showToast('Stream sin enlace directo'); return; }
+    try { await Linking.openURL(targetUrl); } catch { showToast('No se pudo abrir en app externa'); }
   };
 
   const copyMagnetUrl = async (url) => {
     if (!url) return;
     try {
       const rnClipboard = require('react-native').Clipboard;
-      if (rnClipboard?.setString) {
-        rnClipboard.setString(url);
-        showToast('Enlace copiado');
-        return;
-      }
+      if (rnClipboard?.setString) { rnClipboard.setString(url); showToast('Enlace copiado'); return; }
     } catch {}
     showToast('Usa Abrir app para copiar/abrir');
   };
 
   const launchManualP2P = () => {
     const trimmed = manualMagnet.trim();
-    if (!trimmed) {
-      showToast('Pega un magnet o infoHash');
-      return;
-    }
+    if (!trimmed) { showToast('Pega un magnet o infoHash'); return; }
     const hashMatch = trimmed.match(/btih:([a-f0-9]{40})/i) || trimmed.match(/^([a-f0-9]{40})$/i);
     const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
-    const magnetUrl = trimmed.toLowerCase().startsWith('magnet:')
-      ? trimmed
-      : infoHash
-      ? `magnet:?xt=urn:btih:${infoHash}`
-      : trimmed;
-    setSelectedItem({ title: 'Reproductor P2P' });
+    const magnetUrl = trimmed.toLowerCase().startsWith('magnet:') ? trimmed : infoHash ? `magnet:?xt=urn:btih:${infoHash}` : trimmed;
+    setSelectedItem({ title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' });
     setResolvedSubtitles([]);
-    setPlayerStream({
-      id: 'manual-p2p',
-      label: 'Enlace P2P manual',
-      url: magnetUrl,
-      magnetUrl,
-      infoHash,
-      isP2P: true,
-    });
+    setPlayerStream({ id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true });
   };
 
   const renderGridItem = useCallback(
     ({ item }) => (
-      <PosterCard
-        item={item}
-        isTvMode={isTvMode}
-        lowEndMode={lowEndMode}
-        inLib={libraryIds.includes(item.id)}
-        onPress={openItemModal}
-        onToggleLib={toggleLibrary}
-      />
+      <PosterCard item={item} isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
     ),
     [isTvMode, lowEndMode, libraryIds, openItemModal, toggleLibrary]
   );
@@ -1273,9 +1166,7 @@ export default function App() {
         <StatusBar barStyle="light-content" backgroundColor="#05060b" />
         <KenjiLogo />
         <Text style={styles.onboardingTitle}>¿Dónde usarás KenjiTV?</Text>
-        <Text style={styles.onboardingSub}>
-          Guardaremos tu preferencia para este dispositivo. Podrás cambiarla en Ajustes.
-        </Text>
+        <Text style={styles.onboardingSub}>Guardaremos tu preferencia para este dispositivo. Podrás cambiarla en Ajustes.</Text>
         <View style={styles.onboardingRow}>
           <TouchableOpacity style={styles.modeCard} activeOpacity={0.85} onPress={() => selectDeviceMode('phone')}>
             <Ionicons name="phone-portrait-outline" size={38} color="#f43f5e" />
@@ -1305,23 +1196,24 @@ export default function App() {
 
   const numCols = isTvMode ? 4 : 2;
   const gridKey = `${isTvMode ? 'tv' : 'ph'}-${lowEndMode ? 'low' : 'std'}-${numCols}`;
+  const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
+  const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
+  const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#05060b" />
 
       <View style={styles.header}>
-        <KenjiLogo small />
+        <View style={styles.headerLogoWrap}>
+          <KenjiLogo small />
+        </View>
         {isTvMode && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tvNavScroll}>
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
-                <TouchableOpacity
-                  key={tab.id}
-                  style={[styles.tvNavPill, active && styles.tvNavPillActive]}
-                  onPress={() => setActiveTab(tab.id)}
-                >
+                <TouchableOpacity key={tab.id} style={[styles.tvNavPill, active && styles.tvNavPillActive]} onPress={() => setActiveTab(tab.id)}>
                   <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={15} color={active ? '#fff' : '#94a3b8'} />
                   <Text style={[styles.tvNavText, active && styles.tvNavTextActive]}>{tab.label}</Text>
                 </TouchableOpacity>
@@ -1350,18 +1242,11 @@ export default function App() {
               ) : null}
               <View style={styles.heroScrim} />
               <View style={styles.heroContent}>
-                <View style={styles.heroPill}>
-                  <Text style={styles.heroPillText}>DESTACADO • {featured.sourceName}</Text>
-                </View>
+                <View style={styles.heroPill}><Text style={styles.heroPillText}>DESTACADO • {featured.sourceName}</Text></View>
                 <Text style={styles.heroTitle}>{featured.title}</Text>
-                <Text style={styles.heroMeta}>
-                  {featured.year} • {featured.genre} • ★ {featured.rating}
-                </Text>
+                <Text style={styles.heroMeta}>{featured.year} • {featured.genre} • ★ {featured.rating}</Text>
                 <View style={styles.heroBtnRow}>
-                  <View style={styles.primaryCta}>
-                    <Ionicons name="play" size={15} color="#fff" />
-                    <Text style={styles.primaryCtaText}>Ver streams</Text>
-                  </View>
+                  <View style={styles.primaryCta}><Ionicons name="play" size={15} color="#fff" /><Text style={styles.primaryCtaText}>Ver streams</Text></View>
                   <TouchableOpacity style={styles.secondaryCta} onPress={() => toggleLibrary(featured.id)}>
                     <Ionicons name={libraryIds.includes(featured.id) ? 'heart' : 'heart-outline'} size={15} color="#fff" />
                     <Text style={styles.secondaryCtaText}>Lista</Text>
@@ -1380,17 +1265,8 @@ export default function App() {
                 keyExtractor={(h) => h.id}
                 showsHorizontalScrollIndicator={false}
                 removeClippedSubviews
-                initialNumToRender={4}
-                maxToRenderPerBatch={4}
-                windowSize={3}
                 renderItem={({ item: h }) => (
-                  <TouchableOpacity
-                    style={styles.historyCard}
-                    onPress={() => {
-                      const found = combinedCatalog.find((c) => c.id === h.id);
-                      if (found) openItemModal(found);
-                    }}
-                  >
+                  <TouchableOpacity style={styles.historyCard} onPress={() => { const found = combinedCatalog.find((c) => c.id === h.id); if (found) openItemModal(found); }}>
                     <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
                       {h.poster && !lowEndMode ? <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" /> : null}
                     </View>
@@ -1409,20 +1285,8 @@ export default function App() {
               keyExtractor={(item) => `home-estrenos-${item.id}`}
               showsHorizontalScrollIndicator={false}
               removeClippedSubviews
-              initialNumToRender={5}
-              maxToRenderPerBatch={5}
-              windowSize={3}
               renderItem={({ item }) => (
-                <PosterCard
-                  item={item}
-                  compact
-                  isTvMode={isTvMode}
-                  lowEndMode={lowEndMode}
-                  showEstrenoBadge
-                  inLib={libraryIds.includes(item.id)}
-                  onPress={openItemModal}
-                  onToggleLib={toggleLibrary}
-                />
+                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} showEstrenoBadge inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
               )}
             />
           </View>
@@ -1435,19 +1299,8 @@ export default function App() {
               keyExtractor={(item) => item.id}
               showsHorizontalScrollIndicator={false}
               removeClippedSubviews
-              initialNumToRender={5}
-              maxToRenderPerBatch={5}
-              windowSize={3}
               renderItem={({ item }) => (
-                <PosterCard
-                  item={item}
-                  compact
-                  isTvMode={isTvMode}
-                  lowEndMode={lowEndMode}
-                  inLib={libraryIds.includes(item.id)}
-                  onPress={openItemModal}
-                  onToggleLib={toggleLibrary}
-                />
+                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
               )}
             />
           </View>
@@ -1459,14 +1312,7 @@ export default function App() {
           <View style={[styles.panel, { margin: 14, marginBottom: 6 }]}>
             <View style={styles.searchBar}>
               <Ionicons name="search" size={18} color="#94a3b8" />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Titulo, genero, addon o canal..."
-                placeholderTextColor="#64748b"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoCorrect={false}
-              />
+              <TextInput style={styles.searchInput} placeholder="Titulo, genero, addon o canal..." placeholderTextColor="#64748b" value={searchQuery} onChangeText={setSearchQuery} autoCorrect={false} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 36 }}>
               {CATALOG_TYPES.map((type) => (
@@ -1479,55 +1325,17 @@ export default function App() {
           {isSearchingRemote ? (
             <ActivityIndicator color="#38bdf8" style={{ marginVertical: 16 }} />
           ) : (
-            <FlatList
-              key={`${gridKey}-search`}
-              data={filteredCatalog}
-              numColumns={numCols}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.bodyContent}
-              columnWrapperStyle={styles.listRow}
-              removeClippedSubviews
-              initialNumToRender={numCols * 3}
-              maxToRenderPerBatch={numCols * 3}
-              windowSize={5}
-              renderItem={renderGridItem}
-            />
+            <FlatList key={`${gridKey}-search`} data={filteredCatalog} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews renderItem={renderGridItem} />
           )}
         </View>
       )}
 
       {activeTab === 'peliculas' && (
-        <CategoryHubSection
-          items={moviesList}
-          selectedCategory={selectedMovieCategory}
-          onSelectCategory={setSelectedMovieCategory}
-          isTvMode={isTvMode}
-          lowEndMode={lowEndMode}
-          libraryIds={libraryIds}
-          onPressItem={openItemModal}
-          onToggleLib={toggleLibrary}
-          renderGridItem={renderGridItem}
-          gridKey={`${gridKey}-movies`}
-          numCols={numCols}
-          emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes."
-        />
+        <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes." />
       )}
 
       {activeTab === 'series' && (
-        <CategoryHubSection
-          items={seriesList}
-          selectedCategory={selectedSeriesCategory}
-          onSelectCategory={setSelectedSeriesCategory}
-          isTvMode={isTvMode}
-          lowEndMode={lowEndMode}
-          libraryIds={libraryIds}
-          onPressItem={openItemModal}
-          onToggleLib={toggleLibrary}
-          renderGridItem={renderGridItem}
-          gridKey={`${gridKey}-series`}
-          numCols={numCols}
-          emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes."
-        />
+        <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes." />
       )}
 
       {activeTab === 'tv' && (
@@ -1539,19 +1347,7 @@ export default function App() {
               </TouchableOpacity>
             ))}
           </View>
-          <FlatList
-            key={`${gridKey}-tv`}
-            data={filteredLiveList}
-            numColumns={numCols}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.bodyContent}
-            columnWrapperStyle={styles.listRow}
-            removeClippedSubviews
-            initialNumToRender={numCols * 3}
-            maxToRenderPerBatch={numCols * 3}
-            windowSize={5}
-            renderItem={renderGridItem}
-          />
+          <FlatList key={`${gridKey}-tv`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews renderItem={renderGridItem} />
         </View>
       )}
 
@@ -1559,24 +1355,10 @@ export default function App() {
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Reproductor P2P / Magnet</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="magnet:?xt=urn:btih:... o infoHash"
-              placeholderTextColor="#64748b"
-              value={manualMagnet}
-              onChangeText={setManualMagnet}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
+            <TextInput style={styles.input} placeholder="magnet:?xt=urn:btih:... o infoHash" placeholderTextColor="#64748b" value={manualMagnet} onChangeText={setManualMagnet} autoCapitalize="none" autoCorrect={false} />
             <View style={styles.rowWrap}>
-              <TouchableOpacity style={styles.primaryCta} onPress={launchManualP2P}>
-                <Ionicons name="play" size={15} color="#fff" />
-                <Text style={styles.primaryCtaText}>Abrir en reproductor</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryCta} onPress={() => copyMagnetUrl(manualMagnet.trim())}>
-                <Ionicons name="copy-outline" size={15} color="#fff" />
-                <Text style={styles.secondaryCtaText}>Copiar</Text>
-              </TouchableOpacity>
+              <TouchableOpacity style={styles.primaryCta} onPress={launchManualP2P}><Ionicons name="play" size={15} color="#fff" /><Text style={styles.primaryCtaText}>Abrir en reproductor</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.secondaryCta} onPress={() => copyMagnetUrl(manualMagnet.trim())}><Ionicons name="copy-outline" size={15} color="#fff" /><Text style={styles.secondaryCtaText}>Copiar</Text></TouchableOpacity>
             </View>
           </View>
         </ScrollView>
@@ -1588,12 +1370,8 @@ export default function App() {
             <Text style={styles.panelTitle}>Modo de dispositivo y rendimiento</Text>
             <Text style={styles.panelSub}>Actual: {isTvMode ? 'Android TV' : 'Celular'}</Text>
             <View style={styles.rowWrap}>
-              <TouchableOpacity style={[styles.chip, !isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('phone')}>
-                <Text style={[styles.chipText, !isTvMode && styles.chipTextActive]}>Celular</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.chip, isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('tv')}>
-                <Text style={[styles.chipText, isTvMode && styles.chipTextActive]}>Android TV</Text>
-              </TouchableOpacity>
+              <TouchableOpacity style={[styles.chip, !isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('phone')}><Text style={[styles.chipText, !isTvMode && styles.chipTextActive]}>Celular</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.chip, isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('tv')}><Text style={[styles.chipText, isTvMode && styles.chipTextActive]}>Android TV</Text></TouchableOpacity>
             </View>
             <View style={[styles.addonCard, { marginTop: 12 }]}>
               <View style={{ flex: 1, paddingRight: 10 }}>
@@ -1603,59 +1381,32 @@ export default function App() {
               <Switch value={lowEndMode} onValueChange={toggleLowEndMode} trackColor={{ false: '#1e293b', true: '#0284c7' }} thumbColor="#fff" />
             </View>
           </View>
-
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>
-              KenjiTV 1.10.0 • {moviesList.length} pelis • {seriesList.length} series • {m3uChannels.length} TV
-            </Text>
+            <Text style={styles.panelSub}>KenjiTV 1.13.0 • {moviesList.length} pelis • {seriesList.length} series • {m3uChannels.length} TV</Text>
             <View style={styles.rowWrap}>
-              <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}>
-                <Ionicons name="sync" size={14} color="#38bdf8" />
-                <Text style={styles.actionChipText}>Sync todo</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionChip} onPress={resetAddons}>
-                <Ionicons name="refresh" size={14} color="#e2e8f0" />
-                <Text style={styles.actionChipText}>Restaurar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionChip} onPress={clearCache}>
-                <Ionicons name="trash-bin-outline" size={14} color="#fda4af" />
-                <Text style={[styles.actionChipText, { color: '#fda4af' }]}>Limpiar cache</Text>
-              </TouchableOpacity>
+              <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actionChip} onPress={clearCache}><Ionicons name="trash-bin-outline" size={14} color="#fda4af" /><Text style={[styles.actionChipText, { color: '#fda4af' }]}>Limpiar cache</Text></TouchableOpacity>
             </View>
           </View>
-
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Bridge HTTP P2P (opcional)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="https://tu-bridge.ejemplo.com"
-              placeholderTextColor="#64748b"
-              value={bridgeUrl}
-              onChangeText={setBridgeUrl}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
+            <TextInput style={styles.input} placeholder="https://tu-bridge.ejemplo.com" placeholderTextColor="#64748b" value={bridgeUrl} onChangeText={setBridgeUrl} autoCapitalize="none" autoCorrect={false} />
           </View>
-
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Estado de Addons ({addons.length})</Text>
             {addons.map((addon) => (
               <View key={addon.id} style={styles.addonCard}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.addonName}>
-                    {addon.name} • {addonStatusMap[addon.id] || 'Listo'}
-                  </Text>
+                  <Text style={styles.addonName}>{addon.name} • {addonStatusMap[addon.id] || 'Listo'}</Text>
                   <Text style={styles.addonUrl} numberOfLines={1}>{addon.url}</Text>
                 </View>
                 <Switch value={addon.enabled} onValueChange={() => toggleAddon(addon.id)} trackColor={{ false: '#1e293b', true: '#e11d48' }} thumbColor="#fff" />
-                <TouchableOpacity onPress={() => removeAddon(addon.id)} style={{ marginLeft: 8 }}>
-                  <Ionicons name="trash-outline" size={18} color="#94a3b8" />
-                </TouchableOpacity>
+                <TouchableOpacity onPress={() => removeAddon(addon.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
               </View>
             ))}
           </View>
-
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Instalar Addon</Text>
             <TextInput style={styles.input} placeholder="https://ejemplo.com/manifest.json" placeholderTextColor="#64748b" value={addonUrl} onChangeText={setAddonUrl} autoCapitalize="none" autoCorrect={false} />
@@ -1669,53 +1420,37 @@ export default function App() {
             </View>
             {urlError ? <Text style={styles.errorText}>{urlError}</Text> : null}
             {urlSuccess ? <Text style={styles.okText}>{urlSuccess}</Text> : null}
-            <TouchableOpacity style={styles.submitBtn} onPress={handleInstallAddon} disabled={isInstalling}>
-              <Text style={styles.submitBtnText}>{isInstalling ? 'Verificando...' : 'Instalar Addon'}</Text>
-            </TouchableOpacity>
+            <TouchableOpacity style={styles.submitBtn} onPress={handleInstallAddon} disabled={isInstalling}><Text style={styles.submitBtnText}>{isInstalling ? 'Verificando...' : 'Instalar Addon'}</Text></TouchableOpacity>
           </View>
-
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Listas M3U ({m3uPlaylists.length})</Text>
             {m3uPlaylists.map((pl) => (
               <View key={pl.id} style={styles.addonCard}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.addonName} numberOfLines={1}>
-                    {pl.name} • {m3uStatusMap[pl.id] || 'Listo'}
-                  </Text>
+                  <Text style={styles.addonName} numberOfLines={1}>{pl.name} • {m3uStatusMap[pl.id] || 'Listo'}</Text>
                   <Text style={styles.addonUrl} numberOfLines={1}>{pl.url}</Text>
                 </View>
                 <Switch value={pl.enabled} onValueChange={() => toggleM3u(pl.id)} />
-                <TouchableOpacity onPress={() => removeM3u(pl.id)} style={{ marginLeft: 8 }}>
-                  <Ionicons name="trash-outline" size={18} color="#94a3b8" />
-                </TouchableOpacity>
+                <TouchableOpacity onPress={() => removeM3u(pl.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
               </View>
             ))}
             <TextInput style={styles.input} placeholder="https://ejemplo.com/lista.m3u" placeholderTextColor="#64748b" value={m3uUrl} onChangeText={setM3uUrl} autoCapitalize="none" />
             <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Nombre" placeholderTextColor="#64748b" value={m3uName} onChangeText={setM3uName} />
-            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#0284c7' }]} onPress={handleAddM3u}>
-              <Text style={styles.submitBtnText}>Anadir lista M3U</Text>
-            </TouchableOpacity>
+            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#0284c7' }]} onPress={handleAddM3u}><Text style={styles.submitBtnText}>Anadir lista M3U</Text></TouchableOpacity>
           </View>
-
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Lista ({libraryItems.length})</Text>
             {libraryItems.map((item) => (
               <TouchableOpacity key={item.id} style={styles.libRow} onPress={() => openItemModal(item)}>
                 <Text style={[styles.cardTitle, { flex: 1 }]}>{item.title}</Text>
-                <TouchableOpacity onPress={() => toggleLibrary(item.id)}>
-                  <Ionicons name="heart" size={18} color="#f43f5e" />
-                </TouchableOpacity>
+                <TouchableOpacity onPress={() => toggleLibrary(item.id)}><Ionicons name="heart" size={18} color="#f43f5e" /></TouchableOpacity>
               </TouchableOpacity>
             ))}
           </View>
         </ScrollView>
       )}
 
-      {toast ? (
-        <View style={styles.toast}>
-          <Text style={styles.toastText}>{toast}</Text>
-        </View>
-      ) : null}
+      {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
 
       {!isTvMode && (
         <View style={styles.tabBar}>
@@ -1731,82 +1466,220 @@ export default function App() {
         </View>
       )}
 
-      <Modal
-        visible={!!selectedItem && !playerStream}
-        animationType={lowEndMode ? 'none' : 'slide'}
-        transparent
-        onRequestClose={() => setSelectedItem(null)}
-      >
+      <Modal visible={!!selectedItem && !playerStream} animationType={lowEndMode ? 'none' : 'slide'} transparent onRequestClose={() => setSelectedItem(null)}>
         <View style={styles.modalBg}>
           <View style={styles.sheet}>
             {selectedItem && (
-              <>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.sheetTitle} numberOfLines={2}>{selectedItem.title}</Text>
-                  <TouchableOpacity onPress={() => setSelectedItem(null)}>
-                    <Ionicons name="close" size={24} color="#94a3b8" />
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 14 }}>
+                {!lowEndMode && (movieMeta?.backdrop || selectedItem.backdrop) ? (
+                  <View style={styles.sheetBackdropWrap}>
+                    <CoilPosterImage
+                      uri={movieMeta?.backdrop || selectedItem.backdrop}
+                      style={styles.fillImg}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.sheetBackdropScrim} />
+                  </View>
+                ) : null}
+
+                <View style={styles.detailTopRow}>
+                  {selectedItem.poster ? (
+                    <View style={styles.detailMiniPoster}>
+                      <CoilPosterImage uri={selectedItem.poster} style={styles.fillImg} resizeMode="cover" />
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.sheetTitle} numberOfLines={2}>{selectedItem.title}</Text>
+                    <Text style={styles.cardMeta}>
+                      {selectedItem.year} • {selectedKind === 'series' ? `${seriesSeasons.length} Seasons` : movieMeta?.runtime || selectedItem.duration} • ★ {selectedItem.rating}
+                    </Text>
+                    <Text style={styles.detailGenresLine} numberOfLines={1}>
+                      {activeMovieGenres.join(' • ')}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setSelectedItem(null)}><Ionicons name="close" size={24} color="#94a3b8" /></TouchableOpacity>
+                </View>
+
+                <View style={styles.heroBtnRow}>
+                  <TouchableOpacity
+                    style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
+                    onPress={() => {
+                      if (resolvedStreams[0]) {
+                        setPlayerStream(resolvedStreams[0]);
+                        recordHistory(selectedItem, resolvedStreams[0], 0.25);
+                      } else {
+                        loadStreamsForItem(selectedItem, season, episode);
+                      }
+                    }}
+                  >
+                    <Ionicons name="play" size={16} color="#fff" />
+                    <Text style={styles.primaryCtaText}>
+                      {selectedKind === 'series'
+                        ? `Play Episodes (S${season}:E${episode})`
+                        : selectedKind === 'movie'
+                        ? 'Play Movie'
+                        : 'Ver streams'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.secondaryCta, { paddingVertical: 12 }]} onPress={() => toggleLibrary(selectedItem.id)}>
+                    <Ionicons name={libraryIds.includes(selectedItem.id) ? 'heart' : 'heart-outline'} size={16} color="#fff" />
+                    <Text style={styles.secondaryCtaText}>Library</Text>
                   </TouchableOpacity>
                 </View>
 
-                {selectedItem.stremType === 'series' && (
-                  <View style={styles.epBar}>
-                    <Text style={styles.epLabel}>Temp {season} • Ep {episode}</Text>
-                    <TouchableOpacity
-                      style={styles.epBtn}
-                      onPress={() => {
-                        const next = episode + 1;
-                        setEpisode(next);
-                        loadStreamsForItem(selectedItem, season, next);
-                      }}
-                    >
-                      <Text style={styles.epBtnText}>Ep +</Text>
-                    </TouchableOpacity>
+                {selectedKind === 'movie' && (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={styles.detailPlot} numberOfLines={expandedPlot ? undefined : 3}>
+                      {movieMeta?.description || selectedItem.description}
+                    </Text>
+                    {(movieMeta?.description || selectedItem.description || '').length > 120 ? (
+                      <TouchableOpacity onPress={() => setExpandedPlot((prev) => !prev)}>
+                        <Text style={styles.readMoreText}>{expandedPlot ? 'Show less' : 'Read more'}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+                      {activeMovieGenres.map((g) => (
+                        <View key={`genre-${g}`} style={styles.genrePill}>
+                          <Text style={styles.genrePillText}>{g}</Text>
+                        </View>
+                      ))}
+                    </ScrollView>
+
+                    {activeCast.length > 0 && (
+                      <View style={{ marginTop: 14 }}>
+                        <Text style={styles.detailSectionTitle}>Cast</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                          {activeCast.map((actor) => (
+                            <View key={actor.id} style={styles.castCard}>
+                              <View style={[styles.castAvatar, { backgroundColor: actor.color }]}>
+                                <Text style={styles.castInitials}>{actor.initials}</Text>
+                              </View>
+                              <Text style={styles.castName} numberOfLines={2}>{actor.name}</Text>
+                            </View>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    )}
+
+                    {similarMovies.length > 0 && (
+                      <View style={{ marginTop: 14 }}>
+                        <Text style={styles.detailSectionTitle}>Similar Content</Text>
+                        <FlatList
+                          horizontal
+                          data={similarMovies}
+                          keyExtractor={(sim) => `sim-${sim.id}`}
+                          showsHorizontalScrollIndicator={false}
+                          removeClippedSubviews
+                          renderItem={({ item: sim }) => (
+                            <PosterCard
+                              item={sim}
+                              compact
+                              isTvMode={isTvMode}
+                              lowEndMode={lowEndMode}
+                              inLib={libraryIds.includes(sim.id)}
+                              onPress={openItemModal}
+                              onToggleLib={toggleLibrary}
+                            />
+                          )}
+                        />
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {selectedKind === 'series' && (
+                  <View style={{ marginTop: 12, marginBottom: 8 }}>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                      {seriesSeasons.map((sNum) => {
+                        const active = sNum === season;
+                        return (
+                          <TouchableOpacity
+                            key={`season-${sNum}`}
+                            style={[styles.seasonChip, active && styles.seasonChipActive]}
+                            onPress={() => {
+                              setSeason(sNum);
+                              const firstEp = episodesBySeason[sNum]?.[0]?.episode || 1;
+                              setEpisode(firstEp);
+                              loadStreamsForItem(selectedItem, sNum, firstEp);
+                            }}
+                          >
+                            <Text style={[styles.seasonChipText, active && styles.seasonChipTextActive]}>Season {sNum}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {isLoadingMeta ? (
+                      <ActivityIndicator color="#38bdf8" style={{ marginVertical: 10 }} />
+                    ) : (
+                      <FlatList
+                        horizontal
+                        data={currentSeasonEpisodes}
+                        keyExtractor={(ep) => String(ep.id)}
+                        showsHorizontalScrollIndicator={false}
+                        removeClippedSubviews
+                        renderItem={({ item: ep }) => {
+                          const selected = ep.episode === episode;
+                          return (
+                            <TouchableOpacity
+                              style={[styles.epCard, selected && styles.epCardActive]}
+                              onPress={() => {
+                                setEpisode(ep.episode);
+                                loadStreamsForItem(selectedItem, season, ep.episode);
+                              }}
+                            >
+                              <View style={styles.epThumb}>
+                                {ep.thumbnail && !lowEndMode ? (
+                                  <CoilPosterImage uri={ep.thumbnail} style={styles.fillImg} resizeMode="cover" />
+                                ) : (
+                                  <View style={styles.posterPlaceholder}><Ionicons name="film-outline" size={20} color="#94a3b8" /></View>
+                                )}
+                              </View>
+                              <View style={styles.epMetaRow}>
+                                <Text style={styles.epCode}>EP {ep.episode}</Text>
+                                <Text style={styles.epDate}>{ep.released || ''}</Text>
+                              </View>
+                              <Text style={styles.streamTitle} numberOfLines={1}>{ep.title}</Text>
+                              <Text style={styles.cardMeta} numberOfLines={2}>{ep.overview}</Text>
+                            </TouchableOpacity>
+                          );
+                        }}
+                      />
+                    )}
                   </View>
                 )}
 
                 {isLoadingStreams ? (
-                  <ActivityIndicator color="#f43f5e" style={{ marginVertical: 16 }} />
+                  <ActivityIndicator color="#f43f5e" style={{ marginVertical: 12 }} />
                 ) : resolvedStreams.length === 0 ? (
                   <Text style={styles.emptyText}>{streamStatusNote || 'Sin streams.'}</Text>
                 ) : (
-                  <ScrollView style={{ maxHeight: 240 }}>
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
                     {resolvedStreams.map((s) => (
                       <View key={s.id} style={styles.streamRow}>
-                        <TouchableOpacity
-                          style={{ flex: 1 }}
-                          onPress={() => {
-                            setPlayerStream(s);
-                            recordHistory(selectedItem, s, 0.25);
-                          }}
-                        >
+                        <TouchableOpacity style={{ flex: 1 }} onPress={() => { setPlayerStream(s); recordHistory(selectedItem, s, 0.25); }}>
                           <Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text>
                           <Text style={styles.cardMeta}>{s.size} • {s.speed}</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={() => openStreamUrl(s)} style={styles.extIcon}>
-                          <Ionicons name="open-outline" size={18} color="#38bdf8" />
-                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => openStreamUrl(s)} style={styles.extIcon}><Ionicons name="open-outline" size={18} color="#38bdf8" /></TouchableOpacity>
                       </View>
                     ))}
-                  </ScrollView>
+                  </View>
                 )}
-              </>
+              </ScrollView>
             )}
           </View>
         </View>
       </Modal>
 
-      <Modal
-        visible={!!playerStream}
-        animationType="none"
-        transparent={false}
-        supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
-        onRequestClose={() => setPlayerStream(null)}
-      >
+      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setPlayerStream(null)}>
         <KenjiVideoPlayer
           stream={playerStream}
           title={selectedItem?.title}
           addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
-          episodeLabel={selectedItem?.stremType === 'series' ? `S${season}:E${episode}` : ''}
+          episodeLabel={selectedKind === 'series' ? `S${season}:E${episode}` : ''}
           bridgeUrl={bridgeUrl}
           subtitles={resolvedSubtitles}
           onClose={() => setPlayerStream(null)}
@@ -1821,13 +1694,14 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#05060b', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 8 : 0 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: '#090c16' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 62, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#090c16' },
+  headerLogoWrap: { flexShrink: 0, marginRight: 6 },
   tvNavScroll: { flex: 1, marginHorizontal: 12 },
   tvNavPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, marginRight: 8, gap: 5 },
   tvNavPillActive: { backgroundColor: '#e11d48' },
   tvNavText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
   tvNavTextActive: { color: '#fff' },
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   syncBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#082f49', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginRight: 8 },
   syncText: { color: '#7dd3fc', fontSize: 12, fontWeight: '700', marginLeft: 4 },
   badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
@@ -1851,6 +1725,16 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: '#e11d48' },
   chipText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
   chipTextActive: { color: '#fff' },
+  seasonChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: '#1e293b', marginRight: 8 },
+  seasonChipActive: { backgroundColor: '#f8fafc' },
+  seasonChipText: { color: '#cbd5e1', fontSize: 13, fontWeight: '700' },
+  seasonChipTextActive: { color: '#05060b' },
+  epCard: { width: 215, backgroundColor: '#05060b', borderRadius: 12, padding: 8, marginRight: 10, borderWidth: 1, borderColor: '#1e293b' },
+  epCardActive: { borderColor: '#e11d48' },
+  epThumb: { height: 104, borderRadius: 8, overflow: 'hidden', backgroundColor: '#111827', marginBottom: 6 },
+  epMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  epCode: { color: '#f43f5e', fontSize: 11, fontWeight: '800' },
+  epDate: { color: '#94a3b8', fontSize: 10 },
   hero: { height: 220, borderRadius: 18, overflow: 'hidden', backgroundColor: '#111827', marginBottom: 18, justifyContent: 'flex-end' },
   tvHero: { height: 270 },
   fillImg: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
@@ -1906,13 +1790,22 @@ const styles = StyleSheet.create({
   tabLabel: { color: '#64748b', fontSize: 10, marginTop: 2 },
   tabLabelActive: { color: '#f43f5e', fontWeight: '700' },
   modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#0c111e', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  sheet: { maxHeight: '88%', backgroundColor: '#0c111e', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, overflow: 'hidden' },
+  sheetBackdropWrap: { height: 125, borderRadius: 14, overflow: 'hidden', marginBottom: 12, backgroundColor: '#05060b' },
+  sheetBackdropScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,6,11,0.55)' },
+  detailTopRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
+  detailMiniPoster: { width: 64, height: 92, borderRadius: 10, overflow: 'hidden', marginRight: 12, backgroundColor: '#111827', borderWidth: 1, borderColor: '#e11d4866' },
+  detailGenresLine: { color: '#7dd3fc', fontSize: 11, fontWeight: '600', marginTop: 4 },
+  detailPlot: { color: '#cbd5e1', fontSize: 13, lineHeight: 19 },
+  readMoreText: { color: '#38bdf8', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  genrePill: { backgroundColor: '#111827', borderWidth: 1, borderColor: '#1e293b', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginRight: 8 },
+  genrePillText: { color: '#e2e8f0', fontSize: 11, fontWeight: '700' },
+  detailSectionTitle: { color: '#f8fafc', fontSize: 14, fontWeight: '800', marginBottom: 8 },
+  castCard: { width: 78, alignItems: 'center', marginRight: 12 },
+  castAvatar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  castInitials: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  castName: { color: '#cbd5e1', fontSize: 11, textAlign: 'center', fontWeight: '600' },
   sheetTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1, marginRight: 8 },
-  epBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  epLabel: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
-  epBtn: { backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-  epBtnText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   emptyText: { color: '#94a3b8', fontSize: 13, textAlign: 'center', marginVertical: 12 },
   streamRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#05060b', borderRadius: 10, padding: 12, marginBottom: 8 },
   streamTitle: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
