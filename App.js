@@ -13,13 +13,13 @@ import {
   Platform,
   ActivityIndicator,
   Linking,
-  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import KenjiLogo from './KenjiLogo';
 import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
+import { CoilPosterImage } from './src/components/Media3CoilNative';
 import { fetchM3uChannels } from './src/services/m3u';
 import {
   getBaseUrl,
@@ -190,8 +190,8 @@ function PosterCard({ item, onPress, onToggleLib, inLib, compact = false }) {
     >
       <View style={[styles.posterBox, { backgroundColor: item.color || '#111827' }]}>
         {showImage ? (
-          <Image
-            source={{ uri: item.poster }}
+          <CoilPosterImage
+            uri={item.poster}
             style={styles.fillImg}
             resizeMode="cover"
             onError={() => setImgFailed(true)}
@@ -816,8 +816,8 @@ export default function App() {
             {featured && (
               <TouchableOpacity style={styles.hero} activeOpacity={0.92} onPress={() => openItemModal(featured)}>
                 {featured.backdrop && !heroFailed ? (
-                  <Image
-                    source={{ uri: featured.backdrop }}
+                  <CoilPosterImage
+                    uri={featured.backdrop}
                     style={styles.fillImg}
                     resizeMode="cover"
                     onError={() => setHeroFailed(true)}
@@ -864,7 +864,9 @@ export default function App() {
                       }}
                     >
                       <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
-                        {h.poster ? <Image source={{ uri: h.poster }} style={styles.fillImg} resizeMode="cover" /> : null}
+                        {h.poster ? (
+                          <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" />
+                        ) : null}
                       </View>
                       <Text style={styles.cardTitle} numberOfLines={1}>
                         {h.title}
