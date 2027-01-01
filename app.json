@@ -2,6 +2,7 @@
   "expo": {
     "name": "KenjiTV",
     "slug": "kenjitv",
+    "owner": "kenjiih724s-team",
     "version": "1.13.0",
     "sdkVersion": "52.0.0",
     "orientation": "default",
