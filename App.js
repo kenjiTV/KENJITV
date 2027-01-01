@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Clipboard from 'expo-clipboard';
 import KenjiLogo from './KenjiLogo';
 import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
 import { CoilPosterImage } from './src/components/Media3CoilNative';
@@ -754,11 +753,16 @@ export default function App() {
   const copyMagnetUrl = async (url) => {
     if (!url) return;
     try {
-      await Clipboard.setStringAsync(url);
-      showToast('Enlace copiado');
+      const rnClipboard = require('react-native').Clipboard;
+      if (rnClipboard?.setString) {
+        rnClipboard.setString(url);
+        showToast('Enlace copiado');
+        return;
+      }
     } catch {
-      showToast('No se pudo copiar');
+      // Fallback si el módulo nativo no está expuesto
     }
+    showToast('Usa Abrir app para copiar/abrir');
   };
 
   const launchManualP2P = () => {
