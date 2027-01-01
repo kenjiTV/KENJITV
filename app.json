@@ -2,28 +2,20 @@
   "expo": {
     "name": "KenjiTV",
     "slug": "kenjitv",
-    "owner": "kenjiih724s-team",
-    "version": "1.9.8",
+    "version": "1.13.0",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#05060b"
+    },
     "android": {
-      "versionCode": 16,
-      "package": "com.kenjitv.app"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "requireFullScreen": true,
-      "bundleIdentifier": "com.kenjitv.app"
-    },
-    "plugins": [
-      "./plugins/kenji-media3-coil/withKenjiMedia3Coil"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "a02597d0-2d2b-46cd-8631-777dc90219b4"
+      "package": "com.kenjitv.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#05060b"
       }
     }
   }
