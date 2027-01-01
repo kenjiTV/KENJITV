@@ -17,6 +17,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.kenjitv.app"
     },
+    "plugins": [
+      "./plugins/kenji-media3-coil/withKenjiMedia3Coil"
+    ],
     "extra": {
       "eas": {
         "projectId": "a02597d0-2d2b-46cd-8631-777dc90219b4"
