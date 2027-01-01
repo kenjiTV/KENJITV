@@ -267,15 +267,15 @@ module.exports = function withKenjiMedia3Coil(config) {
   config = withMainApplication(config, (cfg) => {
     let contents = cfg.modResults.contents;
     if (!contents.includes('com.kenjitv.nativeui.KenjiNativePackage')) {
-      if (/packages\.apply\s*\{/.test(contents)) {
-        contents = contents.replace(
-          /packages\.apply\s*\{/,
-          'packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
-        );
-      } else if (/PackageList\(this\)\.packages\.apply\s*\{/.test(contents)) {
+      if (/PackageList\(this\)\.packages\.apply\s*\{/.test(contents)) {
         contents = contents.replace(
           /PackageList\(this\)\.packages\.apply\s*\{/,
           'PackageList(this).packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
+        );
+      } else if (/packages\.apply\s*\{/.test(contents)) {
+        contents = contents.replace(
+          /packages\.apply\s*\{/,
+          'packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
         );
       }
     }
