@@ -3,6 +3,7 @@
     "name": "KenjiTV",
     "slug": "kenjitv",
     "version": "1.13.0",
+    "sdkVersion": "52.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -16,6 +17,11 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#05060b"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a02597d0-2d2b-46cd-8631-777dc90219b4"
       }
     }
   }
