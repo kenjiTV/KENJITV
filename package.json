@@ -1,6 +1,6 @@
 {
   "name": "kenjitv",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "main": "expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
