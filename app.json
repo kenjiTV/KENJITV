@@ -9,7 +9,6 @@
     "icon": "./icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#05060b"
     },
