@@ -36,13 +36,13 @@ import {
   deduplicateAndSortStreams,
 } from './src/services/stremio';
 
-const ADDONS_KEY = '@kenjitv_addons_v12';
-const LIBRARY_KEY = '@kenjitv_library_v12';
-const HISTORY_KEY = '@kenjitv_history_v12';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v12';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v10';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v6';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v2';
+const ADDONS_KEY = '@kenjitv_addons_v13';
+const LIBRARY_KEY = '@kenjitv_library_v13';
+const HISTORY_KEY = '@kenjitv_history_v13';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v13';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v11';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v7';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v3';
 
 const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
@@ -71,6 +71,39 @@ const INITIAL_ADDONS = [
       { type: 'movie', id: 'top' },
       { type: 'series', id: 'top' },
     ],
+  },
+  {
+    id: 'cyberflix',
+    name: 'Cyberflix Catalog',
+    type: 'Catalogo',
+    description: 'Catalogos amplios de peliculas y series por plataforma y genero.',
+    url: 'https://cyberflix.strem.fun/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'streaming-catalogs',
+    name: 'Streaming Catalogs',
+    type: 'Catalogo',
+    description: 'Catalogos de servicios de streaming.',
+    url: 'https://7a82163c306e-stremio-streaming-catalogs.baby-beamup.club/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'tmdb-catalog',
+    name: 'TMDB Catalog',
+    type: 'Catalogo',
+    description: 'Catalogo TMDB de estrenos, populares y series.',
+    url: 'https://94c8e0f71d-tmdb-catalog.strem.io/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
   },
   {
     id: 'nuvehub-plus',
@@ -346,6 +379,27 @@ export default function App() {
     AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog)).catch(() => {});
   }, [remoteCatalog, isLoaded]);
 
+  useEffect(() => {
+    let mounted = true;
+    const syncOrientation = async () => {
+      try {
+        const ScreenOrientation = require('expo-screen-orientation');
+        if (!mounted) return;
+        if (playerStream) {
+          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+        } else {
+          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+        }
+      } catch {
+        // Fallback silencioso si el módulo nativo no está disponible
+      }
+    };
+    syncOrientation();
+    return () => {
+      mounted = false;
+    };
+  }, [playerStream]);
+
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
@@ -357,7 +411,7 @@ export default function App() {
     const baseUrl = getBaseUrl(addon.url);
     if (!baseUrl) return { items: [], status: 'URL inválida' };
 
-    const manifestRes = await fetchJsonDetailed(addon.url, 5500);
+    const manifestRes = await fetchJsonDetailed(addon.url, 6500);
     if (!manifestRes.ok) {
       return { items: [], status: manifestRes.status };
     }
@@ -371,49 +425,59 @@ export default function App() {
     const results = [];
     const seen = new Set();
 
-    for (const cat of catalogs.slice(0, 4)) {
+    for (const cat of catalogs.slice(0, 12)) {
       if (!cat?.type || !cat?.id) continue;
-      const endpoint = buildCatalogEndpoint(addon.url, cat, queryText);
-      if (!endpoint) continue;
 
-      const catRes = await fetchJsonDetailed(endpoint, 6500);
-      if (!catRes.ok) continue;
+      const pages = queryText ? [0] : [0, 100, 200];
+      for (const skip of pages) {
+        const baseEndpoint = buildCatalogEndpoint(addon.url, cat, queryText);
+        if (!baseEndpoint) continue;
+        const endpoint =
+          !queryText && skip > 0
+            ? baseEndpoint.replace(/\.json(\?|$)/, `/skip=${skip}.json$1`)
+            : baseEndpoint;
 
-      const metas =
-        (Array.isArray(catRes.data?.metas) && catRes.data.metas) ||
-        (Array.isArray(catRes.data?.items) && catRes.data.items) ||
-        [];
+        const catRes = await fetchJsonDetailed(endpoint, 7500);
+        if (!catRes.ok) break;
 
-      for (let i = 0; i < Math.min(metas.length, 20); i += 1) {
-        const m = metas[i];
-        const rawId = String(m?.id || m?.imdb_id || `${cat.id}-${i}`);
-        const uniqueId = `${addon.id}:${cat.type}:${rawId}`;
-        if (seen.has(uniqueId)) continue;
-        seen.add(uniqueId);
+        const metas =
+          (Array.isArray(catRes.data?.metas) && catRes.data.metas) ||
+          (Array.isArray(catRes.data?.items) && catRes.data.items) ||
+          [];
 
-        const rawType = String(m?.type || cat.type || '').toLowerCase();
-        const isSeries = rawType === 'series' || rawType === 'anime';
-        const isLive = rawType === 'tv' || rawType === 'channel' || rawType === 'live';
+        if (metas.length === 0) break;
 
-        results.push({
-          id: uniqueId,
-          rawId,
-          stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
-          sourceAddonId: addon.id,
-          sourceName: manifest?.name || addon.name,
-          title: m?.name || m?.title || 'Sin titulo',
-          year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || '2026',
-          type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
-          rating: String(m?.imdbRating || m?.rating || '8.0'),
-          duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
-          genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
-          color: isSeries ? '#1e1b4b' : '#0f172a',
-          accent: isSeries ? '#38bdf8' : '#e11d48',
-          poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
-          backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
-          description: m?.description || `Catalogo de ${addon.name}.`,
-          streams: [],
-        });
+        for (let i = 0; i < Math.min(metas.length, 100); i += 1) {
+          const m = metas[i];
+          const rawId = String(m?.id || m?.imdb_id || `${cat.id}-${skip}-${i}`);
+          const uniqueId = `${addon.id}:${cat.type}:${rawId}`;
+          if (seen.has(uniqueId)) continue;
+          seen.add(uniqueId);
+
+          const rawType = String(m?.type || cat.type || '').toLowerCase();
+          const isSeries = rawType === 'series' || rawType === 'anime';
+          const isLive = rawType === 'tv' || rawType === 'channel' || rawType === 'live';
+
+          results.push({
+            id: uniqueId,
+            rawId,
+            stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
+            sourceAddonId: addon.id,
+            sourceName: manifest?.name || addon.name,
+            title: m?.name || m?.title || 'Sin titulo',
+            year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || '2026',
+            type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
+            rating: String(m?.imdbRating || m?.rating || '8.0'),
+            duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
+            genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
+            color: isSeries ? '#1e1b4b' : '#0f172a',
+            accent: isSeries ? '#38bdf8' : '#e11d48',
+            poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
+            backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
+            description: m?.description || `Catalogo de ${addon.name}.`,
+            streams: [],
+          });
+        }
       }
     }
 
@@ -1279,7 +1343,13 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={!!playerStream} animationType="fade" transparent={false} onRequestClose={() => setPlayerStream(null)}>
+      <Modal
+        visible={!!playerStream}
+        animationType="fade"
+        transparent={false}
+        supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
+        onRequestClose={() => setPlayerStream(null)}
+      >
         <KenjiVideoPlayer
           stream={playerStream}
           title={selectedItem?.title}
