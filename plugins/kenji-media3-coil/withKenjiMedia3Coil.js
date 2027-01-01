@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { withDangerousMod, withMainApplication } = require('@expo/config-plugins');
+const { withDangerousMod, withMainApplication, withAndroidManifest } = require('@expo/config-plugins');
 
 const MEDIA3_VERSION = '1.4.1';
 const COIL_VERSION = '2.7.0';
@@ -278,6 +278,49 @@ module.exports = function withKenjiMedia3Coil(config) {
       }
     }
     cfg.modResults.contents = contents;
+    return cfg;
+  });
+
+  config = withAndroidManifest(config, (cfg) => {
+    const manifest = cfg.modResults.manifest;
+    manifest['uses-feature'] = manifest['uses-feature'] || [];
+
+    const ensureFeature = (name, required) => {
+      const exists = manifest['uses-feature'].some(
+        (f) => f.$?.['android:name'] === name
+      );
+      if (!exists) {
+        manifest['uses-feature'].push({
+          $: { 'android:name': name, 'android:required': String(required) },
+        });
+      }
+    };
+
+    ensureFeature('android.software.leanback', false);
+    ensureFeature('android.hardware.touchscreen', false);
+
+    const app = manifest.application?.[0];
+    if (app) {
+      app.$['android:banner'] = app.$['android:banner'] || '@mipmap/ic_launcher';
+      const mainActivity = (app.activity || []).find(
+        (act) => act.$?.['android:name'] === '.MainActivity'
+      );
+      if (mainActivity) {
+        mainActivity['intent-filter'] = mainActivity['intent-filter'] || [];
+        const hasLeanback = mainActivity['intent-filter'].some((flt) =>
+          (flt.category || []).some(
+            (c) => c.$?.['android:name'] === 'android.intent.category.LEANBACK_LAUNCHER'
+          )
+        );
+        if (!hasLeanback) {
+          mainActivity['intent-filter'].push({
+            action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+            category: [{ $: { 'android:name': 'android.intent.category.LEANBACK_LAUNCHER' } }],
+          });
+        }
+      }
+    }
+
     return cfg;
   });
 
