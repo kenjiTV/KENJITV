@@ -6,17 +6,17 @@
     "version": "1.13.0",
     "sdkVersion": "52.0.0",
     "orientation": "default",
-    "icon": "./assets/icon.png",
+    "icon": "./icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#05060b"
     },
     "android": {
       "package": "com.kenjitv.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./adaptive-icon.png",
         "backgroundColor": "#05060b"
       }
     },
