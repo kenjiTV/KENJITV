@@ -183,7 +183,7 @@ const INITIAL_CATALOG = [
     stremType: 'movie',
     sourceName: 'KenjiTV',
     title: 'Horizonte Neon',
-    year: '2026',
+    year: '2027',
     type: 'Pelicula',
     rating: '8.9',
     duration: '2h 14m',
@@ -209,6 +209,62 @@ const INITIAL_CATALOG = [
     ],
   },
 ];
+
+function parseYearNumber(item) {
+  const match = String(item?.year || '').match(/\b(19|20)\d{2}\b/);
+  return match ? Number(match[0]) : 0;
+}
+
+function normalizeGenreLabel(item) {
+  const raw = String(item?.genre || '').trim();
+  if (!raw) return item?.sourceName || 'General';
+  const clean = raw
+    .replace(/\bsci-?fi\b/i, 'Sci-Fi')
+    .replace(/\baction\b/i, 'Accion')
+    .replace(/\baccion\b/i, 'Accion')
+    .replace(/\bcomedy\b/i, 'Comedia')
+    .replace(/\bcomedia\b/i, 'Comedia')
+    .replace(/\bhorror\b/i, 'Terror')
+    .replace(/\bterror\b/i, 'Terror')
+    .replace(/\banimation\b/i, 'Animacion')
+    .replace(/\banimacion\b/i, 'Animacion')
+    .replace(/\bthriller\b/i, 'Suspenso')
+    .replace(/\bdrama\b/i, 'Drama')
+    .replace(/\badventure\b/i, 'Aventura');
+  return clean;
+}
+
+function buildCategorySections(items, lowEndMode = false, currentYear = 2027) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+
+  const sortedByYear = [...items].sort((a, b) => parseYearNumber(b) - parseYearNumber(a));
+  const recentCutoff = currentYear - 1;
+  const estrenos = sortedByYear.filter((item) => parseYearNumber(item) >= recentCutoff);
+  const estrenoItems = (estrenos.length > 0 ? estrenos : sortedByYear).slice(
+    0,
+    lowEndMode ? 18 : 36
+  );
+
+  const byGenre = new Map();
+  for (const item of sortedByYear) {
+    const genre = normalizeGenreLabel(item);
+    if (!byGenre.has(genre)) byGenre.set(genre, []);
+    const bucket = byGenre.get(genre);
+    if (bucket.length < (lowEndMode ? 18 : 40)) {
+      bucket.push(item);
+    }
+  }
+
+  const genreSections = Array.from(byGenre.entries())
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, lowEndMode ? 8 : 14)
+    .map(([title, data]) => ({ key: `cat-${title}`, title, data, isPremier: false }));
+
+  return [
+    { key: 'estrenos', title: 'Estrenos', data: estrenoItems, isPremier: true },
+    ...genreSections,
+  ];
+}
 
 async function runInBatches(items, batchSize, worker) {
   const results = [];
@@ -323,6 +379,7 @@ const PosterCard = React.memo(function PosterCard({
   compact = false,
   isTvMode = false,
   lowEndMode = false,
+  showEstrenoBadge = false,
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(item.poster) && !imgFailed;
@@ -331,7 +388,7 @@ const PosterCard = React.memo(function PosterCard({
     <TouchableOpacity
       style={[
         compact ? styles.railCard : isTvMode ? styles.tvGridCard : styles.gridCard,
-        { borderColor: (item.accent || '#e11d48') + '44' },
+        { borderColor: showEstrenoBadge ? '#38bdf866' : (item.accent || '#e11d48') + '44' },
       ]}
       activeOpacity={0.86}
       onPress={() => onPress?.(item)}
@@ -362,12 +419,17 @@ const PosterCard = React.memo(function PosterCard({
 
         <View style={styles.ratingPill}>
           <Ionicons
-            name={item.type === 'TV en Vivo' ? 'radio' : 'star'}
+            name={showEstrenoBadge ? 'sparkles' : item.type === 'TV en Vivo' ? 'radio' : 'star'}
             size={11}
-            color={item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'}
+            color={showEstrenoBadge || item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'}
           />
-          <Text style={[styles.ratingText, item.type === 'TV en Vivo' && { color: '#7dd3fc' }]}>
-            {item.rating}
+          <Text
+            style={[
+              styles.ratingText,
+              (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' },
+            ]}
+          >
+            {showEstrenoBadge ? 'ESTRENO' : item.rating}
           </Text>
         </View>
 
@@ -394,9 +456,138 @@ const PosterCard = React.memo(function PosterCard({
         {item.title}
       </Text>
       <Text style={styles.cardMeta} numberOfLines={1}>
-        {item.year} • {item.genre}
+        {item.year} • {normalizeGenreLabel(item)}
       </Text>
     </TouchableOpacity>
+  );
+});
+
+const CategoryHubSection = React.memo(function CategoryHubSection({
+  items,
+  selectedCategory,
+  onSelectCategory,
+  isTvMode,
+  lowEndMode,
+  libraryIds,
+  onPressItem,
+  onToggleLib,
+  renderGridItem,
+  gridKey,
+  numCols,
+  emptyLabel,
+}) {
+  const sections = useMemo(() => buildCategorySections(items, lowEndMode), [items, lowEndMode]);
+  const activeSection = useMemo(
+    () => sections.find((s) => s.key === selectedCategory) || null,
+    [sections, selectedCategory]
+  );
+
+  if (items.length === 0) {
+    return (
+      <View style={styles.emptyHub}>
+        <Text style={styles.emptyText}>{emptyLabel}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.body}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.catFilterBar}
+        contentContainerStyle={styles.catFilterContent}
+      >
+        <TouchableOpacity
+          style={[styles.chip, !selectedCategory && styles.chipActive]}
+          onPress={() => onSelectCategory(null)}
+        >
+          <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>
+            Todas ({sections.length})
+          </Text>
+        </TouchableOpacity>
+        {sections.map((sec) => {
+          const active = selectedCategory === sec.key;
+          return (
+            <TouchableOpacity
+              key={sec.key}
+              style={[
+                styles.chip,
+                sec.isPremier && styles.premierChip,
+                active && styles.chipActive,
+              ]}
+              onPress={() => onSelectCategory(sec.key)}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  sec.isPremier && styles.premierChipText,
+                  active && styles.chipTextActive,
+                ]}
+              >
+                {sec.title} ({sec.data.length})
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {activeSection ? (
+        <FlatList
+          key={`${gridKey}-${activeSection.key}`}
+          data={activeSection.data}
+          numColumns={numCols}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.bodyContent}
+          columnWrapperStyle={styles.listRow}
+          removeClippedSubviews
+          initialNumToRender={numCols * 3}
+          maxToRenderPerBatch={numCols * 3}
+          windowSize={5}
+          renderItem={renderGridItem}
+        />
+      ) : (
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} removeClippedSubviews>
+          {sections.map((sec) => (
+            <View key={sec.key} style={styles.railSection}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionTitleWrap}>
+                  {sec.isPremier && <Ionicons name="sparkles" size={16} color="#38bdf8" />}
+                  <Text style={[styles.railTitle, sec.isPremier && styles.premierTitle]}>
+                    {sec.title} ({sec.data.length})
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => onSelectCategory(sec.key)}>
+                  <Text style={styles.seeAllText}>Ver todo</Text>
+                </TouchableOpacity>
+              </View>
+              <FlatList
+                horizontal
+                data={sec.data}
+                keyExtractor={(item) => `${sec.key}-${item.id}`}
+                showsHorizontalScrollIndicator={false}
+                removeClippedSubviews
+                initialNumToRender={5}
+                maxToRenderPerBatch={5}
+                windowSize={3}
+                renderItem={({ item }) => (
+                  <PosterCard
+                    item={item}
+                    compact
+                    isTvMode={isTvMode}
+                    lowEndMode={lowEndMode}
+                    showEstrenoBadge={sec.isPremier}
+                    inLib={libraryIds.includes(item.id)}
+                    onPress={onPressItem}
+                    onToggleLib={onToggleLib}
+                  />
+                )}
+              />
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </View>
   );
 });
 
@@ -406,6 +597,8 @@ export default function App() {
   const isTvMode = deviceMode === 'tv';
 
   const [activeTab, setActiveTab] = useState('inicio');
+  const [selectedMovieCategory, setSelectedMovieCategory] = useState(null);
+  const [selectedSeriesCategory, setSelectedSeriesCategory] = useState(null);
   const [addons, setAddons] = useState(INITIAL_ADDONS);
   const [addonStatusMap, setAddonStatusMap] = useState({});
   const [m3uPlaylists, setM3uPlaylists] = useState(DEFAULT_M3U_PLAYLISTS);
@@ -1209,11 +1402,11 @@ export default function App() {
           )}
 
           <View style={styles.railSection}>
-            <Text style={styles.railTitle}>Peliculas ({moviesList.length})</Text>
+            <Text style={styles.railTitle}>Estrenos ({moviesList.filter((i) => parseYearNumber(i) >= 2026).length})</Text>
             <FlatList
               horizontal
-              data={moviesList.slice(0, lowEndMode ? 24 : 60)}
-              keyExtractor={(item) => item.id}
+              data={buildCategorySections(moviesList, lowEndMode)[0]?.data || []}
+              keyExtractor={(item) => `home-estrenos-${item.id}`}
               showsHorizontalScrollIndicator={false}
               removeClippedSubviews
               initialNumToRender={5}
@@ -1225,6 +1418,7 @@ export default function App() {
                   compact
                   isTvMode={isTvMode}
                   lowEndMode={lowEndMode}
+                  showEstrenoBadge
                   inLib={libraryIds.includes(item.id)}
                   onPress={openItemModal}
                   onToggleLib={toggleLibrary}
@@ -1303,34 +1497,36 @@ export default function App() {
       )}
 
       {activeTab === 'peliculas' && (
-        <FlatList
-          key={`${gridKey}-movies`}
-          data={moviesList}
-          numColumns={numCols}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.bodyContent}
-          columnWrapperStyle={styles.listRow}
-          removeClippedSubviews
-          initialNumToRender={numCols * 3}
-          maxToRenderPerBatch={numCols * 3}
-          windowSize={5}
-          renderItem={renderGridItem}
+        <CategoryHubSection
+          items={moviesList}
+          selectedCategory={selectedMovieCategory}
+          onSelectCategory={setSelectedMovieCategory}
+          isTvMode={isTvMode}
+          lowEndMode={lowEndMode}
+          libraryIds={libraryIds}
+          onPressItem={openItemModal}
+          onToggleLib={toggleLibrary}
+          renderGridItem={renderGridItem}
+          gridKey={`${gridKey}-movies`}
+          numCols={numCols}
+          emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes."
         />
       )}
 
       {activeTab === 'series' && (
-        <FlatList
-          key={`${gridKey}-series`}
-          data={seriesList}
-          numColumns={numCols}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.bodyContent}
-          columnWrapperStyle={styles.listRow}
-          removeClippedSubviews
-          initialNumToRender={numCols * 3}
-          maxToRenderPerBatch={numCols * 3}
-          windowSize={5}
-          renderItem={renderGridItem}
+        <CategoryHubSection
+          items={seriesList}
+          selectedCategory={selectedSeriesCategory}
+          onSelectCategory={setSelectedSeriesCategory}
+          isTvMode={isTvMode}
+          lowEndMode={lowEndMode}
+          libraryIds={libraryIds}
+          onPressItem={openItemModal}
+          onToggleLib={toggleLibrary}
+          renderGridItem={renderGridItem}
+          gridKey={`${gridKey}-series`}
+          numCols={numCols}
+          emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes."
         />
       )}
 
@@ -1411,7 +1607,7 @@ export default function App() {
           <View style={styles.panel}>
             <KenjiLogo />
             <Text style={styles.panelSub}>
-              KenjiTV 1.9.9 • {moviesList.length} pelis • {seriesList.length} series • {m3uChannels.length} TV
+              KenjiTV 1.10.0 • {moviesList.length} pelis • {seriesList.length} series • {m3uChannels.length} TV
             </Text>
             <View style={styles.rowWrap}>
               <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}>
@@ -1640,6 +1836,15 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   bodyContent: { padding: 14, paddingBottom: 32 },
   listRow: { justifyContent: 'space-between' },
+  catFilterBar: { maxHeight: 48, marginTop: 6 },
+  catFilterContent: { paddingHorizontal: 14, alignItems: 'center' },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  premierChip: { borderWidth: 1, borderColor: '#0284c7' },
+  premierChipText: { color: '#7dd3fc' },
+  premierTitle: { color: '#7dd3fc' },
+  seeAllText: { color: '#38bdf8', fontSize: 12, fontWeight: '700' },
+  emptyHub: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0e1424', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10 },
   searchInput: { flex: 1, color: '#f8fafc', marginLeft: 8, fontSize: 14 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: '#0e1424', marginRight: 8 },
@@ -1661,7 +1866,7 @@ const styles = StyleSheet.create({
   secondaryCta: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1e293b', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   secondaryCtaText: { color: '#fff', fontWeight: '700', fontSize: 13, marginLeft: 5 },
   railSection: { marginBottom: 18 },
-  railTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '700', marginBottom: 10 },
+  railTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '700' },
   railCard: { width: 134, backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginRight: 10, borderWidth: 1 },
   gridCard: { width: '48.5%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1 },
   tvGridCard: { width: '23.8%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1 },
