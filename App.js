@@ -43,6 +43,7 @@ const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v13';
 const M3U_URLS_KEY = '@kenjitv_m3u_urls_v11';
 const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v7';
 const LAST_SYNC_KEY = '@kenjitv_last_sync_v3';
+const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
 
 const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
@@ -207,20 +208,20 @@ const INITIAL_CATALOG = [
   },
 ];
 
-function PosterCard({ item, onPress, onToggleLib, inLib, compact = false }) {
+function PosterCard({ item, onPress, onToggleLib, inLib, compact = false, isTvMode = false }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(item.poster) && !imgFailed;
 
   return (
     <TouchableOpacity
       style={[
-        compact ? styles.railCard : styles.gridCard,
+        compact ? styles.railCard : isTvMode ? styles.tvGridCard : styles.gridCard,
         { borderColor: (item.accent || '#e11d48') + '44' },
       ]}
       activeOpacity={0.86}
       onPress={onPress}
     >
-      <View style={[styles.posterBox, { backgroundColor: item.color || '#111827' }]}>
+      <View style={[styles.posterBox, isTvMode && styles.tvPosterBox, { backgroundColor: item.color || '#111827' }]}>
         {showImage ? (
           <CoilPosterImage
             uri={item.poster}
@@ -276,6 +277,9 @@ function PosterCard({ item, onPress, onToggleLib, inLib, compact = false }) {
 }
 
 export default function App() {
+  const [deviceMode, setDeviceMode] = useState(null);
+  const isTvMode = deviceMode === 'tv';
+
   const [activeTab, setActiveTab] = useState('inicio');
   const [addons, setAddons] = useState(INITIAL_ADDONS);
   const [addonStatusMap, setAddonStatusMap] = useState({});
@@ -318,7 +322,7 @@ export default function App() {
   useEffect(() => {
     const hydrate = async () => {
       try {
-        const [a, l, h, r, m, b, s] = await Promise.all([
+        const [a, l, h, r, m, b, s, dm] = await Promise.all([
           AsyncStorage.getItem(ADDONS_KEY),
           AsyncStorage.getItem(LIBRARY_KEY),
           AsyncStorage.getItem(HISTORY_KEY),
@@ -326,6 +330,7 @@ export default function App() {
           AsyncStorage.getItem(M3U_URLS_KEY),
           AsyncStorage.getItem(BRIDGE_URL_KEY),
           AsyncStorage.getItem(LAST_SYNC_KEY),
+          AsyncStorage.getItem(DEVICE_MODE_KEY),
         ]);
         if (a) {
           const parsed = JSON.parse(a);
@@ -340,6 +345,7 @@ export default function App() {
         }
         if (b) setBridgeUrl(b);
         if (s) setLastSyncAt(Number(s) || 0);
+        if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
       } catch {
         // Mantiene estado inicial
       } finally {
@@ -380,12 +386,13 @@ export default function App() {
   }, [remoteCatalog, isLoaded]);
 
   useEffect(() => {
+    if (!isLoaded || !deviceMode) return;
     let mounted = true;
     const syncOrientation = async () => {
       try {
         const ScreenOrientation = require('expo-screen-orientation');
         if (!mounted) return;
-        if (playerStream) {
+        if (playerStream || isTvMode) {
           await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
         } else {
           await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
@@ -398,12 +405,22 @@ export default function App() {
     return () => {
       mounted = false;
     };
-  }, [playerStream]);
+  }, [playerStream, isTvMode, isLoaded, deviceMode]);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
   }, []);
+
+  const selectDeviceMode = async (mode) => {
+    setDeviceMode(mode);
+    try {
+      await AsyncStorage.setItem(DEVICE_MODE_KEY, mode);
+    } catch {
+      // Ignora error de escritura
+    }
+    showToast(mode === 'tv' ? 'Modo Android TV guardado' : 'Modo Celular guardado');
+  };
 
   const activeAddonsCount = useMemo(() => addons.filter((a) => a.enabled).length, [addons]);
 
@@ -854,7 +871,51 @@ export default function App() {
     });
   };
 
+  if (isLoaded && !deviceMode) {
+    return (
+      <SafeAreaView style={styles.onboardingWrap}>
+        <StatusBar barStyle="light-content" backgroundColor="#05060b" />
+        <KenjiLogo />
+        <Text style={styles.onboardingTitle}>¿Dónde usarás KenjiTV?</Text>
+        <Text style={styles.onboardingSub}>
+          Guardaremos tu preferencia para este dispositivo. Podrás cambiarla en Ajustes.
+        </Text>
+
+        <View style={styles.onboardingRow}>
+          <TouchableOpacity
+            style={styles.modeCard}
+            activeOpacity={0.85}
+            onPress={() => selectDeviceMode('phone')}
+          >
+            <Ionicons name="phone-portrait-outline" size={38} color="#f43f5e" />
+            <Text style={styles.modeTitle}>Celular</Text>
+            <Text style={styles.modeDesc}>Interfaz táctil, pestañas inferiores y giro automático.</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.modeCard, styles.modeCardTv]}
+            activeOpacity={0.85}
+            onPress={() => selectDeviceMode('tv')}
+          >
+            <Ionicons name="tv-outline" size={38} color="#38bdf8" />
+            <Text style={styles.modeTitle}>Android TV</Text>
+            <Text style={styles.modeDesc}>Vista horizontal, control remoto / D-pad y tarjetas amplias.</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const featured = combinedCatalog[0];
+  const tabs = [
+    { id: 'inicio', label: 'Inicio', icon: 'home' },
+    { id: 'buscar', label: 'Buscar', icon: 'search' },
+    { id: 'peliculas', label: 'Pelis', icon: 'film' },
+    { id: 'series', label: 'Series', icon: 'tv' },
+    { id: 'tv', label: 'TV', icon: 'radio' },
+    { id: 'p2p', label: 'P2P', icon: 'magnet' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'settings' },
+  ];
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -862,6 +923,23 @@ export default function App() {
 
       <View style={styles.header}>
         <KenjiLogo small />
+        {isTvMode && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tvNavScroll}>
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[styles.tvNavPill, active && styles.tvNavPillActive]}
+                  onPress={() => setActiveTab(tab.id)}
+                >
+                  <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={15} color={active ? '#fff' : '#94a3b8'} />
+                  <Text style={[styles.tvNavText, active && styles.tvNavTextActive]}>{tab.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.syncBtn} onPress={() => syncCatalogAddons(true, false)} disabled={isSyncing}>
             {isSyncing ? (
@@ -882,7 +960,7 @@ export default function App() {
         {activeTab === 'inicio' && (
           <View>
             {featured && (
-              <TouchableOpacity style={styles.hero} activeOpacity={0.92} onPress={() => openItemModal(featured)}>
+              <TouchableOpacity style={[styles.hero, isTvMode && styles.tvHero]} activeOpacity={0.92} onPress={() => openItemModal(featured)}>
                 {featured.backdrop && !heroFailed ? (
                   <CoilPosterImage
                     uri={featured.backdrop}
@@ -953,6 +1031,7 @@ export default function App() {
                     key={item.id}
                     item={item}
                     compact
+                    isTvMode={isTvMode}
                     inLib={libraryIds.includes(item.id)}
                     onPress={() => openItemModal(item)}
                     onToggleLib={() => toggleLibrary(item.id)}
@@ -969,6 +1048,7 @@ export default function App() {
                     key={item.id}
                     item={item}
                     compact
+                    isTvMode={isTvMode}
                     inLib={libraryIds.includes(item.id)}
                     onPress={() => openItemModal(item)}
                     onToggleLib={() => toggleLibrary(item.id)}
@@ -1015,6 +1095,7 @@ export default function App() {
                   <PosterCard
                     key={item.id}
                     item={item}
+                    isTvMode={isTvMode}
                     inLib={libraryIds.includes(item.id)}
                     onPress={() => openItemModal(item)}
                     onToggleLib={() => toggleLibrary(item.id)}
@@ -1031,6 +1112,7 @@ export default function App() {
               <PosterCard
                 key={item.id}
                 item={item}
+                isTvMode={isTvMode}
                 inLib={libraryIds.includes(item.id)}
                 onPress={() => openItemModal(item)}
                 onToggleLib={() => toggleLibrary(item.id)}
@@ -1045,6 +1127,7 @@ export default function App() {
               <PosterCard
                 key={item.id}
                 item={item}
+                isTvMode={isTvMode}
                 inLib={libraryIds.includes(item.id)}
                 onPress={() => openItemModal(item)}
                 onToggleLib={() => toggleLibrary(item.id)}
@@ -1071,6 +1154,7 @@ export default function App() {
                 <PosterCard
                   key={item.id}
                   item={item}
+                  isTvMode={isTvMode}
                   inLib={libraryIds.includes(item.id)}
                   onPress={() => openItemModal(item)}
                   onToggleLib={() => toggleLibrary(item.id)}
@@ -1108,9 +1192,28 @@ export default function App() {
         {activeTab === 'ajustes' && (
           <View>
             <View style={styles.panel}>
+              <Text style={styles.panelTitle}>Modo de dispositivo</Text>
+              <Text style={styles.panelSub}>Actual: {isTvMode ? 'Android TV' : 'Celular'}</Text>
+              <View style={styles.rowWrap}>
+                <TouchableOpacity
+                  style={[styles.chip, !isTvMode && styles.chipActive]}
+                  onPress={() => selectDeviceMode('phone')}
+                >
+                  <Text style={[styles.chipText, !isTvMode && styles.chipTextActive]}>Celular</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.chip, isTvMode && styles.chipActive]}
+                  onPress={() => selectDeviceMode('tv')}
+                >
+                  <Text style={[styles.chipText, isTvMode && styles.chipTextActive]}>Android TV</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.panel}>
               <KenjiLogo />
               <Text style={styles.panelSub}>
-                KenjiTV 1.9.7 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
+                KenjiTV 1.9.8 • {remoteCatalog.length} remotos • {m3uChannels.length} TV • {activeAddonsCount} addons
               </Text>
               <View style={styles.rowWrap}>
                 <TouchableOpacity style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}>
@@ -1256,25 +1359,19 @@ export default function App() {
         </View>
       ) : null}
 
-      <View style={styles.tabBar}>
-        {[
-          { id: 'inicio', label: 'Inicio', icon: 'home' },
-          { id: 'buscar', label: 'Buscar', icon: 'search' },
-          { id: 'peliculas', label: 'Pelis', icon: 'film' },
-          { id: 'series', label: 'Series', icon: 'tv' },
-          { id: 'tv', label: 'TV', icon: 'radio' },
-          { id: 'p2p', label: 'P2P', icon: 'magnet' },
-          { id: 'ajustes', label: 'Ajustes', icon: 'settings' },
-        ].map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <TouchableOpacity key={tab.id} style={styles.tabItem} onPress={() => setActiveTab(tab.id)}>
-              <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={18} color={active ? '#f43f5e' : '#64748b'} />
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{tab.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {!isTvMode && (
+        <View style={styles.tabBar}>
+          {tabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <TouchableOpacity key={tab.id} style={styles.tabItem} onPress={() => setActiveTab(tab.id)}>
+                <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={18} color={active ? '#f43f5e' : '#64748b'} />
+                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
 
       <Modal visible={!!selectedItem && !playerStream} animationType="slide" transparent onRequestClose={() => setSelectedItem(null)}>
         <View style={styles.modalBg}>
@@ -1372,6 +1469,11 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#05060b', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 8 : 0 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: '#090c16' },
+  tvNavScroll: { flex: 1, marginHorizontal: 12 },
+  tvNavPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, marginRight: 8, gap: 5 },
+  tvNavPillActive: { backgroundColor: '#e11d48' },
+  tvNavText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
+  tvNavTextActive: { color: '#fff' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   syncBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#082f49', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginRight: 8 },
   syncText: { color: '#7dd3fc', fontSize: 12, fontWeight: '700', marginLeft: 4 },
@@ -1387,6 +1489,7 @@ const styles = StyleSheet.create({
   chipText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
   chipTextActive: { color: '#fff' },
   hero: { height: 220, borderRadius: 18, overflow: 'hidden', backgroundColor: '#111827', marginBottom: 18, justifyContent: 'flex-end' },
+  tvHero: { height: 270 },
   fillImg: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   heroScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,6,11,0.72)' },
   heroContent: { padding: 16 },
@@ -1404,7 +1507,9 @@ const styles = StyleSheet.create({
   railCard: { width: 134, backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginRight: 10, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   gridCard: { width: '48.5%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1 },
+  tvGridCard: { width: '23.8%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1 },
   posterBox: { height: 182, borderRadius: 10, overflow: 'hidden', marginBottom: 7 },
+  tvPosterBox: { height: 210 },
   posterPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
   placeholderTitle: { color: '#f8fafc', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 },
   ratingPill: { position: 'absolute', top: 6, left: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
@@ -1449,4 +1554,12 @@ const styles = StyleSheet.create({
   streamRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#05060b', borderRadius: 10, padding: 12, marginBottom: 8 },
   streamTitle: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
   extIcon: { paddingHorizontal: 10 },
+  onboardingWrap: { flex: 1, backgroundColor: '#05060b', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  onboardingTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 18, textAlign: 'center' },
+  onboardingSub: { color: '#94a3b8', fontSize: 13, marginTop: 8, marginBottom: 24, textAlign: 'center', maxWidth: 460 },
+  onboardingRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16 },
+  modeCard: { width: 220, backgroundColor: '#0c111e', borderRadius: 18, padding: 20, borderWidth: 1.5, borderColor: '#334155', alignItems: 'center' },
+  modeCardTv: { borderColor: '#0284c7' },
+  modeTitle: { color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 12 },
+  modeDesc: { color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 6 },
 });
