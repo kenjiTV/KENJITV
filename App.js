@@ -37,13 +37,13 @@ import {
   deduplicateAndSortStreams,
 } from './src/services/stremio';
 
-const ADDONS_KEY = '@kenjitv_addons_v19';
-const LIBRARY_KEY = '@kenjitv_library_v19';
-const HISTORY_KEY = '@kenjitv_history_v19';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v19';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v17';
+const ADDONS_KEY = '@kenjitv_addons_v20';
+const LIBRARY_KEY = '@kenjitv_library_v20';
+const HISTORY_KEY = '@kenjitv_history_v20';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v20';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v18';
 const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v12';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v9';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v10';
 const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
 const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
@@ -602,12 +602,14 @@ async function fetchSeriesMetaVideos(rawId, fallbackPoster = '', sourceAddonUrl 
 
   let videos = [];
   for (const url of candidateUrls) {
-    const res = await fetchJsonDetailed(url, 6500);
-    const list = Array.isArray(res?.data?.meta?.videos) ? res.data.meta.videos : [];
-    if (list.length > 0) {
-      videos = list;
-      break;
-    }
+    try {
+      const res = await fetchJsonDetailed(url, 5500);
+      const list = Array.isArray(res?.data?.meta?.videos) ? res.data.meta.videos : [];
+      if (list.length > 0) {
+        videos = list;
+        break;
+      }
+    } catch {}
   }
   if (videos.length === 0) {
     return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
@@ -651,42 +653,54 @@ async function fetchMovieMetaDetails(rawId, fallbackItem) {
   };
   if (!rawId || !rawId.startsWith('tt')) return empty;
 
-  const url = `https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(rawId)}.json`;
-  const res = await fetchJsonDetailed(url, 6500);
-  const meta = res?.data?.meta;
-  if (!meta) return empty;
+  try {
+    const url = `https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(rawId)}.json`;
+    const res = await fetchJsonDetailed(url, 5500);
+    const meta = res?.data?.meta;
+    if (!meta) return empty;
 
-  const rawCast = Array.isArray(meta.cast) ? meta.cast : [];
-  const cast = rawCast.slice(0, 8).map((person, idx) => {
-    const name = typeof person === 'string' ? person : person?.name || `Actor ${idx + 1}`;
+    const rawCast = Array.isArray(meta.cast) ? meta.cast : [];
+    const cast = rawCast.slice(0, 8).map((person, idx) => {
+      const name = typeof person === 'string' ? person : person?.name || `Actor ${idx + 1}`;
+      return {
+        id: `cast-${idx}`,
+        name,
+        initials: getInitials(name),
+        color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+      };
+    });
+
+    const genres =
+      Array.isArray(meta.genres) && meta.genres.length > 0
+        ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g }))
+        : empty.genres;
+
     return {
-      id: `cast-${idx}`,
-      name,
-      initials: getInitials(name),
-      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+      runtime: meta.runtime || empty.runtime,
+      genres,
+      cast,
+      description: meta.description || empty.description,
+      backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop,
     };
-  });
-
-  const genres =
-    Array.isArray(meta.genres) && meta.genres.length > 0
-      ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g }))
-      : empty.genres;
-
-  return {
-    runtime: meta.runtime || empty.runtime,
-    genres,
-    cast,
-    description: meta.description || empty.description,
-    backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop,
-  };
+  } catch {
+    return empty;
+  }
 }
 
 async function runInBatches(items, batchSize, worker) {
   const results = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const chunk = items.slice(i, i + batchSize);
-    const chunkRes = await Promise.all(chunk.map(worker));
-    results.push(...chunkRes);
+    const chunkRes = await Promise.all(
+      chunk.map(async (entry) => {
+        try {
+          return await worker(entry);
+        } catch {
+          return null;
+        }
+      })
+    );
+    results.push(...chunkRes.filter(Boolean));
   }
   return results;
 }
@@ -1001,6 +1015,7 @@ export default function App() {
   const [streamStatusNote, setStreamStatusNote] = useState('');
   const [isLoadingStreams, setIsLoadingStreams] = useState(false);
   const [playerStream, setPlayerStream] = useState(null);
+  const [playerItemSnapshot, setPlayerItemSnapshot] = useState(null);
   const [toast, setToast] = useState(null);
   const [heroFailed, setHeroFailed] = useState(false);
 
@@ -1015,8 +1030,16 @@ export default function App() {
   const [urlSuccess, setUrlSuccess] = useState('');
 
   const toastTimerRef = useRef(null);
+  const modalTokenRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const hydrate = async () => {
@@ -1032,6 +1055,7 @@ export default function App() {
           AsyncStorage.getItem(DEVICE_MODE_KEY),
           AsyncStorage.getItem(LOW_END_KEY),
         ]);
+        if (!mountedRef.current) return;
         if (a) {
           const parsed = JSON.parse(a);
           setAddons(mergeByUrlOrId(parsed, INITIAL_ADDONS));
@@ -1051,7 +1075,9 @@ export default function App() {
         if (s) setLastSyncAt(Number(s) || 0);
         if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
         if (le === 'true') setLowEndMode(true);
-      } catch {} finally { setIsLoaded(true); }
+      } catch {} finally {
+        if (mountedRef.current) setIsLoaded(true);
+      }
     };
     hydrate();
   }, []);
@@ -1073,7 +1099,7 @@ export default function App() {
     const syncOrientation = async () => {
       try {
         const ScreenOrientation = require('expo-screen-orientation');
-        if (!mounted) return;
+        if (!mounted || !ScreenOrientation?.lockAsync) return;
         if (playerStream || isTvMode) {
           await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
         } else {
@@ -1212,6 +1238,8 @@ export default function App() {
       const perAddon = await runInBatches(enabledAddons, concurrency, (addon) => fetchAddonCatalogWithStatus(addon));
       const perM3u = await runInBatches(enabledM3u, lowEndMode ? 1 : 2, (pl) => loadPlaylistSafe(pl, lowEndMode));
 
+      if (!mountedRef.current) return;
+
       const nextAddonStatus = {};
       enabledAddons.forEach((addon, idx) => { nextAddonStatus[addon.id] = perAddon[idx]?.status || 'OK'; });
       setAddonStatusMap(nextAddonStatus);
@@ -1220,8 +1248,8 @@ export default function App() {
       enabledM3u.forEach((pl, idx) => { nextM3uStatus[pl.id] = perM3u[idx]?.status || 'OK'; });
       setM3uStatusMap(nextM3uStatus);
 
-      const merged = perAddon.flatMap((x) => x.items || []);
-      const mergedM3u = perM3u.flatMap((x) => x.items || []);
+      const merged = perAddon.flatMap((x) => x?.items || []);
+      const mergedM3u = perM3u.flatMap((x) => x?.items || []);
 
       if (merged.length > 0 || force) setRemoteCatalog(merged);
       if (mergedM3u.length > 0 || force) setM3uChannels(mergedM3u);
@@ -1244,14 +1272,15 @@ export default function App() {
       setIsSearchingRemote(true);
       const catalogAddons = addons.filter((a) => a.enabled);
       const res = await runInBatches(catalogAddons, lowEndMode ? 1 : 2, (a) => fetchAddonCatalogWithStatus(a, q));
-      setSearchResults(res.flatMap((r) => r.items || []));
+      if (!mountedRef.current) return;
+      setSearchResults(res.flatMap((r) => r?.items || []));
       setIsSearchingRemote(false);
     }, 500);
     return () => clearTimeout(timer);
   }, [activeTab, searchQuery, addons, fetchAddonCatalogWithStatus, lowEndMode]);
 
   const loadStreamsForItem = useCallback(
-    async (item, sNum = 1, eNum = 1) => {
+    async (item, sNum = 1, eNum = 1, token = modalTokenRef.current) => {
       if (!item) return;
       const kind = getItemKind(item);
       setIsLoadingStreams(true);
@@ -1264,11 +1293,12 @@ export default function App() {
 
       if (item.rawId) {
         await runInBatches(streamAddons, lowEndMode ? 1 : 3, async (addon) => {
+          if (token !== modalTokenRef.current) return;
           const url = buildStreamEndpoint(addon.url, kind, item.rawId, sNum, eNum);
           if (!url) return;
-          const res = await fetchJsonDetailed(url, lowEndMode ? 5500 : 8000);
-          const list = Array.isArray(res.data?.streams) ? res.data.streams : [];
-          list.slice(0, lowEndMode ? 6 : 15).forEach((s, i) => {
+          const res = await fetchJsonDetailed(url, lowEndMode ? 4500 : 6500);
+          const list = Array.isArray(res?.data?.streams) ? res.data.streams : [];
+          list.slice(0, lowEndMode ? 5 : 12).forEach((s, i) => {
             const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
             const externalUrl = typeof s?.externalUrl === 'string' ? s.externalUrl.trim() : '';
             const ytUrl = s?.ytId ? `https://www.youtube.com/watch?v=${s.ytId}` : '';
@@ -1283,7 +1313,7 @@ export default function App() {
             fetched.push({
               id: `rem-${addon.id}-${i}`,
               addonId: addon.id,
-              label: s.title || s.name || `${addon.name} Stream`,
+              label: String(s.title || s.name || `${addon.name} Stream`).slice(0, 140),
               size: s.behaviorHints?.videoSize
                 ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
                 : isDirectHttp
@@ -1300,7 +1330,7 @@ export default function App() {
               magnetUrl,
               infoHash,
               fileIdx: s?.fileIdx,
-              sources: s?.sources || null,
+              sources: Array.isArray(s?.sources) ? s.sources.slice(0, 5) : null,
               isDirectHttp,
               isBridge,
               isP2P: !isDirectHttp && !isBridge && Boolean(magnetUrl || infoHash),
@@ -1308,21 +1338,28 @@ export default function App() {
           });
         });
 
+        if (token !== modalTokenRef.current || !mountedRef.current) return;
+
         if (kind !== 'tv' && subtitleAddons.length > 0) {
           const subsNested = await runInBatches(subtitleAddons, 2, async (addon) => {
+            if (token !== modalTokenRef.current) return [];
             const subUrl = buildSubtitlesEndpoint(addon.url, kind, item.rawId, sNum, eNum);
-            const res = await fetchJsonDetailed(subUrl, 6000);
-            const list = Array.isArray(res.data?.subtitles) ? res.data.subtitles : [];
-            return list.slice(0, 15).map((sub, idx) => ({
+            const res = await fetchJsonDetailed(subUrl, 5000);
+            const list = Array.isArray(res?.data?.subtitles) ? res.data.subtitles : [];
+            return list.slice(0, 12).map((sub, idx) => ({
               id: `sub-${addon.id}-${idx}`,
               lang: String(sub?.lang || 'UND').toUpperCase(),
               label: sub?.name || sub?.id || addon.name,
               url: sub?.url || '',
             }));
           });
-          setResolvedSubtitles(subsNested.flat().filter((s) => Boolean(s.url)));
+          if (token === modalTokenRef.current && mountedRef.current) {
+            setResolvedSubtitles(subsNested.flat().filter((s) => Boolean(s.url)));
+          }
         }
       }
+
+      if (token !== modalTokenRef.current || !mountedRef.current) return;
 
       const combined = deduplicateAndSortStreams([...baseStreams, ...fetched]);
       setResolvedStreams(combined);
@@ -1340,10 +1377,14 @@ export default function App() {
 
   const openItemModal = useCallback(
     async (item) => {
+      if (!item) return;
+      const token = ++modalTokenRef.current;
       setSelectedItem(item);
       setPlayerStream(null);
+      setPlayerItemSnapshot(null);
       setExpandedPlot(false);
       setMovieMeta(null);
+      setResolvedStreams([]);
       const kind = getItemKind(item);
       const initialSeason = 1;
       const initialEp = 1;
@@ -1353,6 +1394,7 @@ export default function App() {
       if (kind === 'series') {
         setIsLoadingMeta(true);
         const meta = await fetchSeriesMetaVideos(item.rawId, item.backdrop || item.poster, item.sourceAddonUrl);
+        if (token !== modalTokenRef.current || !mountedRef.current) return;
         setSeriesSeasons(meta.seasons);
         setEpisodesBySeason(meta.episodesBySeason);
         const defaultSeason = meta.seasons.includes(1) ? 1 : meta.seasons[0] || 1;
@@ -1360,20 +1402,52 @@ export default function App() {
         setSeason(defaultSeason);
         setEpisode(firstEp);
         setIsLoadingMeta(false);
-        loadStreamsForItem(item, defaultSeason, firstEp);
+        loadStreamsForItem(item, defaultSeason, firstEp, token);
       } else if (kind === 'movie') {
         setIsLoadingMeta(true);
         const meta = await fetchMovieMetaDetails(item.rawId, item);
+        if (token !== modalTokenRef.current || !mountedRef.current) return;
         setMovieMeta(meta);
         setIsLoadingMeta(false);
-        loadStreamsForItem(item, initialSeason, initialEp);
+        loadStreamsForItem(item, initialSeason, initialEp, token);
       } else {
         setResolvedStreams(Array.isArray(item.streams) ? item.streams : []);
-        loadStreamsForItem(item, initialSeason, initialEp);
+        loadStreamsForItem(item, initialSeason, initialEp, token);
       }
     },
     [loadStreamsForItem]
   );
+
+  const startPlayback = useCallback((item, stream) => {
+    if (!stream || (!stream.url && !stream.magnetUrl)) {
+      showToast('Este enlace no tiene URL reproducible');
+      return;
+    }
+    const safeItem = item || selectedItem || { id: 'player', title: 'Reproductor', stremType: 'movie', type: 'Pelicula' };
+    setPlayerItemSnapshot({
+      id: safeItem.id,
+      title: safeItem.title,
+      poster: safeItem.poster || '',
+      color: safeItem.color || '#05060b',
+      stremType: safeItem.stremType || 'movie',
+      type: safeItem.type || 'Pelicula',
+    });
+    setPlayerStream(stream);
+    setSelectedItem(null);
+    if (safeItem.id) {
+      setHistory((prev) => [
+        {
+          id: safeItem.id,
+          title: safeItem.title,
+          poster: safeItem.poster || '',
+          color: safeItem.color || '#1e293b',
+          streamLabel: stream?.label || 'Stream',
+          progress: 0.25,
+        },
+        ...prev.filter((h) => h.id !== safeItem.id),
+      ].slice(0, lowEndMode ? 4 : 10));
+    }
+  }, [selectedItem, lowEndMode, showToast]);
 
   const currentSeasonEpisodes = useMemo(
     () => episodesBySeason[season] || buildFallbackEpisodes(season),
@@ -1466,7 +1540,7 @@ export default function App() {
 
   const recordHistory = (item, stream, nextProgress = 0.25) => {
     if (!item?.id) return;
-    setHistory((prev) => [{ id: item.id, title: item.title, poster: item.poster, color: item.color, streamLabel: stream?.label || 'Stream', progress: nextProgress }, ...prev.filter((h) => h.id !== item.id)].slice(0, lowEndMode ? 4 : 10));
+    setHistory((prev) => [{ id: item.id, title: item.title, poster: item.poster || '', color: item.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: nextProgress }, ...prev.filter((h) => h.id !== item.id)].slice(0, lowEndMode ? 4 : 10));
   };
 
   const handleInstallAddon = async () => {
@@ -1477,7 +1551,7 @@ export default function App() {
     setIsInstalling(true);
     const res = await fetchJsonDetailed(normalized, 8000);
     setIsInstalling(false);
-    const manifest = res.data;
+    const manifest = res?.data;
     const hostName = normalized.replace(/^https?:\/\//i, '').split('/')[0];
     const resources = Array.isArray(manifest?.resources) ? manifest.resources : [];
     const newAddon = {
@@ -1517,9 +1591,11 @@ export default function App() {
     const hashMatch = trimmed.match(/btih:([a-f0-9]{40})/i) || trimmed.match(/^([a-f0-9]{40})$/i);
     const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
     const magnetUrl = trimmed.toLowerCase().startsWith('magnet:') ? trimmed : infoHash ? `magnet:?xt=urn:btih:${infoHash}` : trimmed;
-    setSelectedItem({ title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' });
     setResolvedSubtitles([]);
-    setPlayerStream({ id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true });
+    startPlayback(
+      { id: 'manual-p2p', title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' },
+      { id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true }
+    );
   };
 
   const renderGridItem = useCallback(
@@ -1566,6 +1642,7 @@ export default function App() {
   const numCols = isTvMode ? 4 : 2;
   const gridKey = `${isTvMode ? 'tv' : 'ph'}-${lowEndMode ? 'low' : 'std'}-${numCols}`;
   const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
+  const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
   const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
   const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
 
@@ -1779,7 +1856,7 @@ export default function App() {
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.17.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.18.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
@@ -1862,7 +1939,15 @@ export default function App() {
         </View>
       )}
 
-      <Modal visible={!!selectedItem && !playerStream} animationType={lowEndMode ? 'none' : 'slide'} transparent onRequestClose={() => setSelectedItem(null)}>
+      <Modal
+        visible={!!selectedItem && !playerStream}
+        animationType={lowEndMode ? 'none' : 'slide'}
+        transparent
+        onRequestClose={() => {
+          modalTokenRef.current += 1;
+          setSelectedItem(null);
+        }}
+      >
         <View style={styles.modalBg}>
           <View style={styles.sheet}>
             {selectedItem && (
@@ -1893,7 +1978,14 @@ export default function App() {
                       {activeMovieGenres.join(' • ')}
                     </Text>
                   </View>
-                  <TvFocusable onPress={() => setSelectedItem(null)}><Ionicons name="close" size={24} color="#94a3b8" /></TvFocusable>
+                  <TvFocusable
+                    onPress={() => {
+                      modalTokenRef.current += 1;
+                      setSelectedItem(null);
+                    }}
+                  >
+                    <Ionicons name="close" size={24} color="#94a3b8" />
+                  </TvFocusable>
                 </View>
 
                 <View style={styles.heroBtnRow}>
@@ -1901,11 +1993,11 @@ export default function App() {
                     hasTVPreferredFocus={isTvMode}
                     style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
                     onPress={() => {
-                      if (resolvedStreams[0]) {
-                        setPlayerStream(resolvedStreams[0]);
-                        recordHistory(selectedItem, resolvedStreams[0], 0.25);
+                      const firstPlayable = resolvedStreams.find((st) => st?.url || st?.magnetUrl);
+                      if (firstPlayable) {
+                        startPlayback(selectedItem, firstPlayable);
                       } else {
-                        loadStreamsForItem(selectedItem, season, episode);
+                        loadStreamsForItem(selectedItem, season, episode, modalTokenRef.current);
                       }
                     }}
                   >
@@ -1998,7 +2090,7 @@ export default function App() {
                               setSeason(sNum);
                               const firstEp = episodesBySeason[sNum]?.[0]?.episode || 1;
                               setEpisode(firstEp);
-                              loadStreamsForItem(selectedItem, sNum, firstEp);
+                              loadStreamsForItem(selectedItem, sNum, firstEp, modalTokenRef.current);
                             }}
                           >
                             <Text style={[styles.seasonChipText, active && styles.seasonChipTextActive]}>Season {sNum}</Text>
@@ -2023,7 +2115,7 @@ export default function App() {
                               style={[styles.epCard, selected && styles.epCardActive]}
                               onPress={() => {
                                 setEpisode(ep.episode);
-                                loadStreamsForItem(selectedItem, season, ep.episode);
+                                loadStreamsForItem(selectedItem, season, ep.episode, modalTokenRef.current);
                               }}
                             >
                               <View style={styles.epThumb}>
@@ -2056,7 +2148,7 @@ export default function App() {
                     <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
                     {resolvedStreams.map((s) => (
                       <View key={s.id} style={styles.streamRow}>
-                        <TvFocusable style={{ flex: 1 }} onPress={() => { setPlayerStream(s); recordHistory(selectedItem, s, 0.25); }}>
+                        <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s)}>
                           <Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text>
                           <Text style={styles.cardMeta}>{s.size} • {s.speed}</Text>
                         </TvFocusable>
@@ -2071,19 +2163,33 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setPlayerStream(null)}>
-        <KenjiVideoPlayer
-          stream={playerStream}
-          title={selectedItem?.title}
-          addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
-          episodeLabel={selectedKind === 'series' ? `S${season}:E${episode}` : ''}
-          bridgeUrl={bridgeUrl}
-          subtitles={resolvedSubtitles}
-          onClose={() => setPlayerStream(null)}
-          onExternalOpen={openStreamUrl}
-          onCopyMagnet={copyMagnetUrl}
-          onProgress={(val) => recordHistory(selectedItem, playerStream, val)}
-        />
+      <Modal
+        visible={!!playerStream}
+        animationType="none"
+        transparent={false}
+        supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
+        onRequestClose={() => {
+          setPlayerStream(null);
+          setPlayerItemSnapshot(null);
+        }}
+      >
+        {playerStream ? (
+          <KenjiVideoPlayer
+            stream={playerStream}
+            title={playerItemSnapshot?.title || 'Reproductor'}
+            addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
+            episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
+            bridgeUrl={bridgeUrl}
+            subtitles={resolvedSubtitles}
+            onClose={() => {
+              setPlayerStream(null);
+              setPlayerItemSnapshot(null);
+            }}
+            onExternalOpen={openStreamUrl}
+            onCopyMagnet={copyMagnetUrl}
+            onProgress={(val) => recordHistory(playerItemSnapshot, playerStream, val)}
+          />
+        ) : null}
       </Modal>
     </SafeAreaView>
   );
