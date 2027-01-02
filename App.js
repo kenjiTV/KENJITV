@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import KenjiLogo from './KenjiLogo';
 import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
 import { CoilPosterImage } from './src/components/Media3CoilNative';
@@ -153,13 +154,6 @@ async function copyTextSafe(text) {
       return true;
     }
   } catch {}
-  try {
-    const rnClipboard = require('react-native').Clipboard;
-    if (rnClipboard?.setString) {
-      rnClipboard.setString(text);
-      return true;
-    }
-  } catch {}
   return false;
 }
 
@@ -168,6 +162,35 @@ function canTryInternalPlayer(stream, bridgeUrl) {
   if (/^https?:\/\//i.test(rawUrl)) return true;
   const infoHash = extractInfoHash(stream);
   return Boolean(bridgeUrl && /^https?:\/\//i.test(String(bridgeUrl).trim()) && infoHash);
+}
+
+class RootErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <SafeAreaView style={styles.onboardingWrap}>
+          <Text style={styles.playerFallbackTitle}>Error al iniciar KenjiTV</Text>
+          <Text style={[styles.cardMeta, { marginTop: 10, textAlign: 'center' }]}>
+            {String(this.state.error?.message || this.state.error)}
+          </Text>
+          <TouchableOpacity
+            style={[styles.primaryCta, { marginTop: 18 }]}
+            onPress={() => this.setState({ error: null })}
+          >
+            <Text style={styles.primaryCtaText}>Reintentar</Text>
+          </TouchableOpacity>
+        </SafeAreaView>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 class PlayerErrorBoundary extends React.Component {
@@ -589,7 +612,7 @@ const CategoryHubSection = React.memo(function CategoryHubSection({ items, selec
   );
 });
 
-export default function App() {
+function KenjiTvApp() {
   const [deviceMode, setDeviceMode] = useState(null);
   const [lowEndMode, setLowEndMode] = useState(false);
   const isTvMode = deviceMode === 'tv';
@@ -706,7 +729,6 @@ export default function App() {
     let mounted = true;
     const syncOrientation = async () => {
       try {
-        const ScreenOrientation = require('expo-screen-orientation');
         if (!mounted || !ScreenOrientation?.lockAsync) return;
         if (playerStream || isTvMode) await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
         else await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
@@ -1699,6 +1721,14 @@ export default function App() {
         ) : null}
       </Modal>
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <RootErrorBoundary>
+      <KenjiTvApp />
+    </RootErrorBoundary>
   );
 }
 
