@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   FlatList,
   Image,
   ActivityIndicator,
@@ -11,6 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { LIVE_TV_PLAYLISTS, parseM3U } from './liveTvPlaylists';
+import TvFocusable from './TvFocusable';
 
 const COLORS = {
   bg: '#05060b',
@@ -24,7 +24,11 @@ const COLORS = {
 
 const COUNTRIES = ['Todos', 'Puerto Rico', 'Estados Unidos', 'Latino / Español'];
 
-export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
+export default function LiveTvSection({
+  onPlayChannel,
+  lowEndMode = false,
+  isTvMode = false,
+}) {
   const [selectedCountry, setSelectedCountry] = useState('Todos');
   const [selectedCategory, setSelectedCategory] = useState('Todas');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('ALL');
@@ -87,10 +91,13 @@ export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
     });
   }, [channels, selectedCountry, selectedCategory, search]);
 
+  const numColumns = isTvMode ? 3 : 1;
+
   const renderChannel = ({ item }) => (
-    <TouchableOpacity
-      style={styles.card}
-      activeOpacity={lowEndMode ? 1 : 0.75}
+    <TvFocusable
+      isTvMode={isTvMode}
+      style={[styles.card, isTvMode && styles.cardTv]}
+      focusedStyle={styles.cardFocused}
       onPress={() => onPlayChannel && onPlayChannel(item)}
     >
       {item.logo ? (
@@ -111,12 +118,11 @@ export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
       <View style={styles.playBadge}>
         <Text style={styles.playText}>VER</Text>
       </View>
-    </TouchableOpacity>
+    </TvFocusable>
   );
 
   return (
     <View style={styles.container}>
-      {/* Buscador */}
       <TextInput
         value={search}
         onChangeText={setSearch}
@@ -125,15 +131,16 @@ export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
         style={styles.search}
       />
 
-      {/* Filtro por País */}
       <Text style={styles.label}>Países / Regiones</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
         {COUNTRIES.map((country) => {
           const active = selectedCountry === country;
           return (
-            <TouchableOpacity
+            <TvFocusable
               key={country}
+              isTvMode={isTvMode}
               style={[styles.chip, active && styles.chipActiveCyan]}
+              focusedStyle={styles.chipFocused}
               onPress={() => {
                 setSelectedCountry(country);
                 setSelectedPlaylistId('ALL');
@@ -141,57 +148,60 @@ export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
               }}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>{country}</Text>
-            </TouchableOpacity>
+            </TvFocusable>
           );
         })}
       </ScrollView>
 
-      {/* Filtro por Lista M3U */}
       <Text style={styles.label}>Listas</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-        <TouchableOpacity
+        <TvFocusable
+          isTvMode={isTvMode}
           style={[styles.chip, selectedPlaylistId === 'ALL' && styles.chipActiveCrimson]}
+          focusedStyle={styles.chipFocused}
           onPress={() => setSelectedPlaylistId('ALL')}
         >
           <Text style={[styles.chipText, selectedPlaylistId === 'ALL' && styles.chipTextActive]}>
             Todas las listas
           </Text>
-        </TouchableOpacity>
+        </TvFocusable>
         {LIVE_TV_PLAYLISTS.map((pl) => {
           const active = selectedPlaylistId === pl.id;
           return (
-            <TouchableOpacity
+            <TvFocusable
               key={pl.id}
+              isTvMode={isTvMode}
               style={[styles.chip, active && styles.chipActiveCrimson]}
+              focusedStyle={styles.chipFocused}
               onPress={() => {
                 setSelectedPlaylistId(pl.id);
                 setSelectedCategory('Todas');
               }}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>{pl.name}</Text>
-            </TouchableOpacity>
+            </TvFocusable>
           );
         })}
       </ScrollView>
 
-      {/* Filtro por Categorías */}
       <Text style={styles.label}>Categorías</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
         {categories.map((cat) => {
           const active = selectedCategory === cat;
           return (
-            <TouchableOpacity
+            <TvFocusable
               key={cat}
+              isTvMode={isTvMode}
               style={[styles.chip, active && styles.chipActiveCyan]}
+              focusedStyle={styles.chipFocused}
               onPress={() => setSelectedCategory(cat)}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
-            </TouchableOpacity>
+            </TvFocusable>
           );
         })}
       </ScrollView>
 
-      {/* Lista de canales */}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={COLORS.crimson} />
@@ -199,8 +209,11 @@ export default function LiveTvSection({ onPlayChannel, lowEndMode = false }) {
         </View>
       ) : (
         <FlatList
+          key={`tv-grid-${numColumns}`}
           data={filteredChannels}
           keyExtractor={(item) => item.id}
+          numColumns={numColumns}
+          columnWrapperStyle={numColumns > 1 ? { gap: 8 } : undefined}
           renderItem={renderChannel}
           initialNumToRender={lowEndMode ? 8 : 14}
           maxToRenderPerBatch={lowEndMode ? 6 : 12}
@@ -241,9 +254,11 @@ const styles = StyleSheet.create({
   },
   chipActiveCrimson: { backgroundColor: COLORS.crimson, borderColor: COLORS.crimson },
   chipActiveCyan: { backgroundColor: COLORS.cyan, borderColor: COLORS.cyan },
+  chipFocused: { borderColor: '#f8fafc', borderWidth: 2.5 },
   chipText: { color: COLORS.text, fontSize: 12, fontWeight: '600' },
   chipTextActive: { color: '#05060b' },
   card: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.card,
@@ -252,6 +267,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 10,
     marginBottom: 8,
+  },
+  cardTv: { paddingVertical: 14 },
+  cardFocused: {
+    borderColor: COLORS.cyan,
+    borderWidth: 3,
+    backgroundColor: '#1a2238',
   },
   logo: { width: 46, height: 46, borderRadius: 8, backgroundColor: '#05060b' },
   logoPlaceholder: { justifyContent: 'center', alignItems: 'center', borderColor: COLORS.border, borderWidth: 1 },
