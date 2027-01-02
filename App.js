@@ -56,8 +56,8 @@ const LIVE_COUNTRY_FILTERS = [
   { id: 'PR', label: 'Puerto Rico' },
   { id: 'US', label: 'USA' },
   { id: 'Latino', label: 'Latino' },
-  { id: 'ES', label: 'España' },
-  { id: 'MX', label: 'México' },
+  { id: 'ES', label: 'Espana' },
+  { id: 'MX', label: 'Mexico' },
   { id: 'CO', label: 'Colombia' },
   { id: 'AR', label: 'Argentina' },
   { id: 'CL', label: 'Chile' },
@@ -68,16 +68,16 @@ const LIVE_GENRE_FILTERS = [
   { id: 'Deportes', label: 'Deportes' },
   { id: 'Entretenimiento', label: 'Entretenimiento' },
   { id: 'Noticias', label: 'Noticias' },
-  { id: 'Peliculas', label: 'Películas' },
+  { id: 'Peliculas', label: 'Peliculas' },
   { id: 'Infantil', label: 'Infantil' },
-  { id: 'Musica', label: 'Música' },
+  { id: 'Musica', label: 'Musica' },
 ];
 
 const DEFAULT_M3U_PLAYLISTS = [
   { id: 'iptv-latam', name: 'IPTV-Org LATAM', url: 'https://iptv-org.github.io/iptv/regions/latam.m3u', enabled: true },
   { id: 'tecnotv-master', name: 'TecnoTV Master', url: 'https://tecnotv.club/kk8t/listamaster.m3u', enabled: true },
   { id: 'tecnotv-deportes', name: 'TecnoTV Deportiva', url: 'https://tecnotv.club/kk8t/listadeportiva.m3u', enabled: true },
-  { id: 'tecnotv-peliculas', name: 'TecnoTV Películas', url: 'https://tecnotv.club/kk8t/peliculas.m3u', enabled: true },
+  { id: 'tecnotv-peliculas', name: 'TecnoTV Peliculas', url: 'https://tecnotv.club/kk8t/peliculas.m3u', enabled: true },
   { id: 'tecnotv-lista2', name: 'TecnoTV Lista 2', url: 'https://tecnotv.club/kk8t/lista2.m3u', enabled: true },
   { id: 'tecnotv-lista3', name: 'TecnoTV Lista 3', url: 'https://tecnotv.club/kk8t/lista3.m3u', enabled: true },
   { id: 'tecnotv-lista4', name: 'TecnoTV Lista 4', url: 'https://tecnotv.club/kk8t/lista4.m3u', enabled: true },
@@ -86,7 +86,7 @@ const DEFAULT_M3U_PLAYLISTS = [
   { id: 'tecnotv-lista7', name: 'TecnoTV Lista 7', url: 'https://tecnotv.club/kk8t/lista7.m3u', enabled: true },
   { id: 'iptv-pr', name: 'IPTV-Org Puerto Rico', url: 'https://iptv-org.github.io/iptv/countries/pr.m3u', enabled: true },
   { id: 'iptv-us', name: 'IPTV-Org USA', url: 'https://iptv-org.github.io/iptv/countries/us.m3u', enabled: true },
-  { id: 'iptv-spa', name: 'IPTV-Org Español', url: 'https://iptv-org.github.io/iptv/languages/spa.m3u', enabled: true },
+  { id: 'iptv-spa', name: 'IPTV-Org Espanol', url: 'https://iptv-org.github.io/iptv/languages/spa.m3u', enabled: true },
 ];
 
 const INITIAL_ADDONS = [
@@ -100,16 +100,16 @@ const INITIAL_ADDONS = [
   { id: 'torrentio-latam', name: 'Torrentio ES/LAT', type: 'Streams', description: 'Proveedores en espanol y latino con filtro de calidad.', url: 'https://torrentio.strem.fun/providers=ilcorsaronero,mejortorrent,wolfmax4k,cinecalidad,thepiratebay|language=spanish,latino|qualityfilter=threed,scr/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
   { id: 'peerflix', name: 'Peerflix', type: 'Streams', description: 'Addon Peerflix codificado.', url: 'https://addon.peerflix.mov/enc_BOBqVmCLWfMPIz0beJRV1D281eCdbjmLKeolWMzMmhSYl07-tWNwpa7tBeb915aMhzYnEhcxnDXB-kvM1HMffHOORVjFwdU3YNEqNI8zlwTj-08-r0MLQh6e6D2JM6QEUM5_jc-6BM-thp51GlDlcMs7zTDUv3VPG_tCLwpsA_ALMn-kPLLwH9hgAyWUBvvs4Enc1fi8jcCy8WvVNvzDmdwF-4tQkK3vPl-qgB_Xm5ZBTi-L3-awtueQcJzNDcM_Astru9WlIo_sgukZIrsxy8RQX7Uvm4glDShA/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
   { id: 'opensubs', name: 'OpenSubtitles Pro', type: 'Subtitulos', description: 'Subtitulos en espanol, ingles y otros idiomas.', url: 'https://opensubtitles-v3.strem.io/manifest.json', enabled: true, version: '3.1.0', resources: ['subtitles'], catalogs: [] },
-  { id: 'torrentio-global', name: 'Torrentio Global', type: 'Streams', description: 'Múltiples trackers y proveedores globales.', url: 'https://torrentio.strem.fun/providers=yts,eztv,rarbg,1337x,ext,thepiratebay,kickasstorrents,torrentgalaxy,uindex,knaben,magnetdl,horriblesubs,nyaasi,animetosho,tokyotosho,anidex,nekobt,rutor,rutracker,comando,bludv,micoleaodublado,torrent9,ilcorsaronero,mejortorrent,wolfmax4k,besttorrents/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
-  { id: 'mediafusion-elf', name: 'MediaFusion ElfHosted', type: 'Streams', description: 'Streams y eventos en vivo vía MediaFusion.', url: 'https://mediafusion.elfhosted.com/D-s4cDoakykJyG8BL1DyHRM4hBTS0ndStkhoByVkrZEqD3FXIE_HqcGsXZNG8_AsKiqFr7CAgzVRHrfOVfwTJ8QUqpo9wNiFTX0xhynKw5EDIHAJmUeuBMJvAhCgpqT-Sob5DcqHnbOxzkqUjEGkSTfWP4SySq5Z2wB9TcEan2_JpqJ21_tLa4s_THaUhM8JTJ40LeJnJouZxL9HcN02AHHxGgUx13jE8b4PU5retpII83KgKkNC0TgJbXlPjqWbYHQeFFEL-0bdG2Bg0L_q3m66jN6o4lxwvaGY1B02sfbMhlOZdDw7SB8_GQELMaVXOKAgqfjwglS2SRTQBbf542o3o_zylxw91OQuNFjBJK1TEsxBO5ph8HP3SYnKx4hGVJQJ1bxhOecweFM7v7487eLTrzuxeo69K6wJ-OWUYDiWVd40bP9Su0we4a7FfJB0bpWHiNzsQs4vgdA7Np6Lw2nYhje0sNKLN0R340pGak9i-5HNg5MpuNTb4Qpxn9qa_Diyz1g7OdT8D3uy8KCM7xFY9YnaZ3mhVUUJPUykpEbBBQ94OW2zjdLtsW18U1dnwVN9dY7I4gL1wyKHLtkZIYGJaUwhnSojSrlBmMt9JzmHZdMpTnOCkPJn8trSN4cJ-eXWvi5BP-XS_smL2a-HtdgnLu_r7HJ3gPmX8lAaN7HvwvQ6duhoGtczUNboTXqvPiirNL4rDSrf-kam9DNUuuHYF5jFhBoFnL9RAgaLHjtAiMninXd1kUreIN_Ag2V3lIyfcBZgavC_Grp8ciHzTIkvU1D4u8ceSxkOFmBbZtGsSnypJ-nwdG2wuKORfzaxyPHFjy-WO5t5i5zlvk-58REN8fyqFkdAtNFAxh2pHAsRwKCml6ihgrKlftbfwug01HCJk-kCaHg8ZjapsSAhqtn0cv2qYy2HtvBAUAdQ_E_Y_vRGWS3RonlD9NUHfAYxjPUJNsgu9nQyLGn6QzfTjrSS2nDE-FXwF4siM1n_n0uwZLZ5uyt9Wc861O0IkHM0j5a8agXFanR7XwiIxvD30QPw/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'torrentio-global', name: 'Torrentio Global', type: 'Streams', description: 'Multiples trackers y proveedores globales.', url: 'https://torrentio.strem.fun/providers=yts,eztv,rarbg,1337x,ext,thepiratebay,kickasstorrents,torrentgalaxy,uindex,knaben,magnetdl,horriblesubs,nyaasi,animetosho,tokyotosho,anidex,nekobt,rutor,rutracker,comando,bludv,micoleaodublado,torrent9,ilcorsaronero,mejortorrent,wolfmax4k,besttorrents/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'mediafusion-elf', name: 'MediaFusion ElfHosted', type: 'Streams', description: 'Streams y eventos en vivo via MediaFusion.', url: 'https://mediafusion.elfhosted.com/D-s4cDoakykJyG8BL1DyHRM4hBTS0ndStkhoByVkrZEqD3FXIE_HqcGsXZNG8_AsKiqFr7CAgzVRHrfOVfwTJ8QUqpo9wNiFTX0xhynKw5EDIHAJmUeuBMJvAhCgpqT-Sob5DcqHnbOxzkqUjEGkSTfWP4SySq5Z2wB9TcEan2_JpqJ21_tLa4s_THaUhM8JTJ40LeJnJouZxL9HcN02AHHxGgUx13jE8b4PU5retpII83KgKkNC0TgJbXlPjqWbYHQeFFEL-0bdG2Bg0L_q3m66jN6o4lxwvaGY1B02sfbMhlOZdDw7SB8_GQELMaVXOKAgqfjwglS2SRTQBbf542o3o_zylxw91OQuNFjBJK1TEsxBO5ph8HP3SYnKx4hGVJQJ1bxhOecweFM7v7487eLTrzuxeo69K6wJ-OWUYDiWVd40bP9Su0we4a7FfJB0bpWHiNzsQs4vgdA7Np6Lw2nYhje0sNKLN0R340pGak9i-5HNg5MpuNTb4Qpxn9qa_Diyz1g7OdT8D3uy8KCM7xFY9YnaZ3mhVUUJPUykpEbBBQ94OW2zjdLtsW18U1dnwVN9dY7I4gL1wyKHLtkZIYGJaUwhnSojSrlBmMt9JzmHZdMpTnOCkPJn8trSN4cJ-eXWvi5BP-XS_smL2a-HtdgnLu_r7HJ3gPmX8lAaN7HvwvQ6duhoGtczUNboTXqvPiirNL4rDSrf-kam9DNUuuHYF5jFhBoFnL9RAgaLHjtAiMninXd1kUreIN_Ag2V3lIyfcBZgavC_Grp8ciHzTIkvU1D4u8ceSxkOFmBbZtGsSnypJ-nwdG2wuKORfzaxyPHFjy-WO5t5i5zlvk-58REN8fyqFkdAtNFAxh2pHAsRwKCml6ihgrKlftbfwug01HCJk-kCaHg8ZjapsSAhqtn0cv2qYy2HtvBAUAdQ_E_Y_vRGWS3RonlD9NUHfAYxjPUJNsgu9nQyLGn6QzfTjrSS2nDE-FXwF4siM1n_n0uwZLZ5uyt9Wc861O0IkHM0j5a8agXFanR7XwiIxvD30QPw/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
   { id: 'aiostreams-elf', name: 'AIOStreams ElfHosted', type: 'Streams', description: 'Agregador AIOStreams en ElfHosted.', url: 'https://aiostreams.elfhosted.com/stremio/23cc55df-c069-4377-9f01-52d76293256c/eyJpIjoiVXNjcmVVandhQ3JmZE5DdkI2cHJzdz09IiwiZSI6ImpaOGI4VGd3V0JkT3dESXZqTUtJQUlsdG5OZzVSMnhGWmxHNnByclNzblU9IiwidCI6ImEifQ/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
-  { id: 'stremio-latino', name: 'Stremio Latino', type: 'Catalogo', description: 'Catálogo latino para Stremio.', url: 'https://965d83ef8484-stremio-latino.baby-beamup.club/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
-  { id: 'ltan-anime', name: 'LTAN Anime', type: 'Catalogo', description: 'Catálogo y streams de anime.', url: 'https://ltan-anime.jarvhi.com/addon/eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMjU1MTktODU4ZmI0MDYifQ.eyJzdWIiOiI2YjM4N2YzMjk0M2ViNDM0ZTU1NzdmODEiLCJhdWQiOiJsdGFuLWFuaW1lIiwianRpIjoiOWYxZWNlZTMtMzcxYi00NTU2LThlZGUtOTg3N2M3YmJmMzdmIiwiaWF0IjoxNzk4ODY0NzQxLCJleHAiOjE4MDQwNDg3NDB9.z3k_mtd43qIaioXkGIrkWbfxPaluXOeRxyhoxy1C5oBpnU9ss9AkuaPXGhNFKDQcWoH6tNJquIxxXop1jY_WAw/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
-  { id: 'latinobox', name: 'LatinoBox', type: 'Streams', description: 'Enlaces y catálogos en español latino.', url: 'https://latinobox.daleplay.biz/c/eyJ1c2VyS2V5IjoidXNyX3AycF9lNTU3ZTg4ZWVmMTA4ZGY4ZmY0IiwidG9yYm94QXBpS2V5IjoiIiwiYWxsZGVicmlkQXBpS2V5IjoiIiwicmVhbGRlYnJpZEFwaUtleSI6IiIsInJlc29sdXRpb25zIjpbIjIxNjBwIiwiMTA4MHAiLCI3MjBwIiwiNDgwcCJdLCJtYXhTaXplR0IiOjEyMCwiYWxsb3dDYW0iOmZhbHNlLCJvbmx5Q2FjaGVkIjpmYWxzZSwiaW5jbHVkZUNhdGFsb2dzIjp0cnVlLCJsYW5nTW9kZSI6ImNhc2NhZGVfbGF0aW5vIiwidiI6Mn0/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
-  { id: 'hispasubs', name: 'HispaSubs', type: 'Subtitulos', description: 'Subtítulos en español.', url: 'https://hispasubs.ak-forge.workers.dev/manifest.json', enabled: true, version: '1.0.0', resources: ['subtitles'], catalogs: [] },
+  { id: 'stremio-latino', name: 'Stremio Latino', type: 'Catalogo', description: 'Catalogo latino para Stremio.', url: 'https://965d83ef8484-stremio-latino.baby-beamup.club/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'ltan-anime', name: 'LTAN Anime', type: 'Catalogo', description: 'Catalogo y streams de anime.', url: 'https://ltan-anime.jarvhi.com/addon/eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMjU1MTktODU4ZmI0MDYifQ.eyJzdWIiOiI2YjM4N2YzMjk0M2ViNDM0ZTU1NzdmODEiLCJhdWQiOiJsdGFuLWFuaW1lIiwianRpIjoiOWYxZWNlZTMtMzcxYi00NTU2LThlZGUtOTg3N2M3YmJmMzdmIiwiaWF0IjoxNzk4ODY0NzQxLCJleHAiOjE4MDQwNDg3NDB9.z3k_mtd43qIaioXkGIrkWbfxPaluXOeRxyhoxy1C5oBpnU9ss9AkuaPXGhNFKDQcWoH6tNJquIxxXop1jY_WAw/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
+  { id: 'latinobox', name: 'LatinoBox', type: 'Streams', description: 'Enlaces y catalogos en espanol latino.', url: 'https://latinobox.daleplay.biz/c/eyJ1c2VyS2V5IjoidXNyX3AycF9lNTU3ZTg4ZWVmMTA4ZGY4ZmY0IiwidG9yYm94QXBpS2V5IjoiIiwiYWxsZGVicmlkQXBpS2V5IjoiIiwicmVhbGRlYnJpZEFwaUtleSI6IiIsInJlc29sdXRpb25zIjpbIjIxNjBwIiwiMTA4MHAiLCI3MjBwIiwiNDgwcCJdLCJtYXhTaXplR0IiOjEyMCwiYWxsb3dDYW0iOmZhbHNlLCJvbmx5Q2FjaGVkIjpmYWxzZSwiaW5jbHVkZUNhdGFsb2dzIjp0cnVlLCJsYW5nTW9kZSI6ImNhc2NhZGVfbGF0aW5vIiwidiI6Mn0/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
+  { id: 'hispasubs', name: 'HispaSubs', type: 'Subtitulos', description: 'Subtitulos en espanol.', url: 'https://hispasubs.ak-forge.workers.dev/manifest.json', enabled: true, version: '1.0.0', resources: ['subtitles'], catalogs: [] },
   { id: 'vegettoson83', name: 'Vegettoson83', type: 'Streams', description: 'Addon personalizado de streams.', url: 'https://123456.vegettoson83.workers.dev/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
-  { id: 'comet-elf', name: 'Comet ElfHosted', type: 'Streams', description: 'Scraper rápido de streams (ES/LAT/EN).', url: 'https://comet.elfhosted.com/eyJtYXhSZXN1bHRzUGVyUmVzb2x1dGlvbiI6MCwibWF4U2l6ZSI6MCwiY2FjaGVkT25seSI6ZmFsc2UsInNvcnRDYWNoZWRVbmNhY2hlZFRvZ2V0aGVyIjpmYWxzZSwicmVtb3ZlVHJhc2giOnRydWUsInJlc3VsdEZvcm1hdCI6WyJhbGwiXSwiZGVicmlkU2VydmljZXMiOltdLCJlbmFibGVUb3JyZW50IjpmYWxzZSwiZGVkdXBsaWNhdGVTdHJlYW1zIjpmYWxzZSwic2NyYXBlRGVicmlkQWNjb3VudFRvcnJlbnRzIjpmYWxzZSwiZGVicmlkU3RyZWFtUHJveHlQYXNzd29yZCI6IiIsImxhbmd1YWdlcyI6eyJyZXF1aXJlZCI6WyJlbiIsImVzIiwibGEiXSwiYWxsb3dlZCI6WyJlbiIsImVzIiwibGEiXSwiZXhjbHVkZSI6WyJlbiIsImVzIiwibGEiXSwicHJlZmVycmVkIjpbImxhIl19LCJyZXNvbHV0aW9ucyI6e30sIm9wdGlvbnMiOnsicmVtb3ZlX3JhbmtzX3VuZGVyIjotMTAwMDAwMDAwMDAsImFsbG93X2VuZ2xpc2hfaW5fbGFuZ3VhZ2VzIjpmYWxzZSwicmVtb3ZlX3Vua25vd25fbGFuZ3VhZ2VzIjpmYWxzZX19/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
-  { id: 'netflix-catalog', name: 'Netflix Catalog', type: 'Catalogo', description: 'Catálogo de títulos de Netflix.', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibTo6OjE3OTg4NjUwNDk0NjU6MDowOg%3D%3D/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'comet-elf', name: 'Comet ElfHosted', type: 'Streams', description: 'Scraper rapido de streams (ES/LAT/EN).', url: 'https://comet.elfhosted.com/eyJtYXhSZXN1bHRzUGVyUmVzb2x1dGlvbiI6MCwibWF4U2l6ZSI6MCwiY2FjaGVkT25seSI6ZmFsc2UsInNvcnRDYWNoZWRVbmNhY2hlZFRvZ2V0aGVyIjpmYWxzZSwicmVtb3ZlVHJhc2giOnRydWUsInJlc3VsdEZvcm1hdCI6WyJhbGwiXSwiZGVicmlkU2VydmljZXMiOltdLCJlbmFibGVUb3JyZW50IjpmYWxzZSwiZGVkdXBsaWNhdGVTdHJlYW1zIjpmYWxzZSwic2NyYXBlRGVicmlkQWNjb3VudFRvcnJlbnRzIjpmYWxzZSwiZGVicmlkU3RyZWFtUHJveHlQYXNzd29yZCI6IiIsImxhbmd1YWdlcyI6eyJyZXF1aXJlZCI6WyJlbiIsImVzIiwibGEiXSwiYWxsb3dlZCI6WyJlbiIsImVzIiwibGEiXSwiZXhjbHVkZSI6WyJlbiIsImVzIiwibGEiXSwicHJlZmVycmVkIjpbImxhIl19LCJyZXNvbHV0aW9ucyI6e30sIm9wdGlvbnMiOnsicmVtb3ZlX3JhbmtzX3VuZGVyIjotMTAwMDAwMDAwMDAsImFsbG93X2VuZ2xpc2hfaW5fbGFuZ3VhZ2VzIjpmYWxzZSwicmVtb3ZlX3Vua25vd25fbGFuZ3VhZ2VzIjpmYWxzZX19/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'netflix-catalog', name: 'Netflix Catalog', type: 'Catalogo', description: 'Catalogo de titulos de Netflix.', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibTo6OjE3OTg4NjUwNDk0NjU6MDowOg%3D%3D/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
 ];
 
 const INITIAL_CATALOG = [
@@ -267,18 +267,18 @@ function classifyLiveChannel(item) {
   let country = 'Latino';
   if (playlistId === 'iptv-pr' || /\bPR\b|PUERTO RICO|PRTV|WAPA|TELEMUNDO PR|WIPR|TELEONCE/.test(blob)) country = 'PR';
   else if (playlistId === 'iptv-us' || /\bUSA\b|\bUS\b|ABC |CBS |NBC |FOX |CNN|ESPN US|HBO/.test(blob)) country = 'US';
-  else if (/\bSPA\b|ESPAÑA|SPAIN|ANTENA 3|TELECINCO|LA 1|MOVISTAR|TVE/.test(blob)) country = 'ES';
-  else if (/\bMEX\b|MEXICO|MÉXICO|TELEVISA|AZTECA|CANAL 5/.test(blob)) country = 'MX';
+  else if (/\bSPA\b|ESPANA|SPAIN|ANTENA 3|TELECINCO|LA 1|MOVISTAR|TVE/.test(blob)) country = 'ES';
+  else if (/\bMEX\b|MEXICO|TELEVISA|AZTECA|CANAL 5/.test(blob)) country = 'MX';
   else if (/\bCOL\b|COLOMBIA|CARACOL|RCN/.test(blob)) country = 'CO';
   else if (/\bARG\b|ARGENTINA|TELEFE|TN |TYC/.test(blob)) country = 'AR';
   else if (/\bCHL\b|CHILE|CHV|MEGA|TVN/.test(blob)) country = 'CL';
 
   let category = 'Entretenimiento';
-  if (playlistId === 'tecnotv-deportes' || /SPORT|DEPORT|ESPN|FOX SPORT|GOL|BEIN|UFC|NBA|NFL|FUTBOL|FÚTBOL|DAZN|DIRECTV SPORT/.test(blob)) category = 'Deportes';
+  if (playlistId === 'tecnotv-deportes' || /SPORT|DEPORT|ESPN|FOX SPORT|GOL|BEIN|UFC|NBA|NFL|FUTBOL|DAZN|DIRECTV SPORT/.test(blob)) category = 'Deportes';
   else if (playlistId === 'tecnotv-peliculas' || /MOVIE|PELI|CINE|HBO|TNT|CINEMAX|AMC|SONY|WARNER/.test(blob)) category = 'Peliculas';
   else if (/NEWS|NOTICI|24H|CNN|BBC|TELEMUNDO 47|FORO TV|AL ROJO VIVO/.test(blob)) category = 'Noticias';
   else if (/KIDS|INFANT|CARTOON|NICK|DISNEY|ANIME|TOON/.test(blob)) category = 'Infantil';
-  else if (/MUSIC|MÚSICA|MTV|VH1|HTV|RADIO/.test(blob)) category = 'Musica';
+  else if (/MUSIC|MUSICA|MTV|VH1|HTV|RADIO/.test(blob)) category = 'Musica';
 
   const priority = country === 'PR' ? 0 : ['Latino', 'MX', 'CO', 'AR', 'CL', 'ES'].includes(country) ? 1 : 2;
   return { country, category, priority };
@@ -516,8 +516,8 @@ async function loadPlaylistSafe(playlist, lowEndMode) {
     if (!res.ok) return { items: [], status: `HTTP ${res.status}` };
     const text = await res.text();
     const parsed = parseM3uFallback(text, playlist, cap);
-    return { items: parsed, status: parsed.length > 0 ? `${parsed.length} canales` : 'Vacía' };
-  } catch { return { items: [], status: 'Sin conexión' }; }
+    return { items: parsed, status: parsed.length > 0 ? `${parsed.length} canales` : 'Vacia' };
+  } catch { return { items: [], status: 'Sin conexion' }; }
 }
 
 const PosterCard = React.memo(function PosterCard({ item, onPress, onToggleLib, inLib, compact = false, isTvMode = false, lowEndMode = false, showEstrenoBadge = false }) {
@@ -753,7 +753,7 @@ function KenjiTvApp() {
   const toggleLowEndMode = async (val) => {
     setLowEndMode(val);
     try { await AsyncStorage.setItem(STORAGE_KEYS.lowEndMode, String(val)); } catch {}
-    showToast(val ? 'Modo ahorro (gama baja) activado' : 'Modo estándar activado');
+    showToast(val ? 'Modo ahorro (gama baja) activado' : 'Modo estandar activado');
   };
 
   const activeAddonsCount = useMemo(() => addons.filter((a) => a.enabled).length, [addons]);
@@ -761,11 +761,11 @@ function KenjiTvApp() {
   const fetchAddonCatalogWithStatus = useCallback(
     async (addon, queryText = '') => {
       const baseUrl = getBaseUrl(addon.url);
-      if (!baseUrl) return { items: [], status: 'URL inválida' };
+      if (!baseUrl) return { items: [], status: 'URL invalida' };
       const manifestRes = await fetchJsonDetailed(addon.url, lowEndMode ? 4200 : 5500);
       const manifest = manifestRes.ok ? manifestRes.data : null;
       const catalogs = (Array.isArray(manifest?.catalogs) && manifest.catalogs.length > 0 ? manifest.catalogs : addon.catalogs) || [];
-      if (catalogs.length === 0) return { items: [], status: manifestRes.ok ? 'Sin catálogo' : manifestRes.status || 'Error' };
+      if (catalogs.length === 0) return { items: [], status: manifestRes.ok ? 'Sin catalogo' : manifestRes.status || 'Error' };
 
       const maxCatalogs = lowEndMode ? 14 : 36;
       const maxPerPage = lowEndMode ? 120 : 300;
@@ -807,7 +807,7 @@ function KenjiTvApp() {
             sourceAddonUrl: addon.url,
             sourceName: manifest?.name || addon.name,
             title: m?.name || m?.title || 'Sin titulo',
-            year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || (isLive ? 'LIVE' : '2026'),
+            year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || (isLive ? 'LIVE' : '2027'),
             type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
             rating: String(m?.imdbRating || m?.rating || (isLive ? 'LIVE' : '8.0')),
             duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
@@ -823,7 +823,7 @@ function KenjiTvApp() {
         }
       }
 
-      const status = results.length > 0 ? `${results.length} títulos` : okCount > 0 ? '0 títulos' : manifestRes.status || 'Error';
+      const status = results.length > 0 ? `${results.length} titulos` : okCount > 0 ? '0 titulos' : manifestRes.status || 'Error';
       return { items: results, status };
     },
     [lowEndMode]
@@ -1111,8 +1111,8 @@ function KenjiTvApp() {
 
   const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
   const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
-  const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
-  const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
+  const activeMovieGenres = useMemo(() => movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})], [movieMeta, selectedItem]);
+  const activeCast = useMemo(() => (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8), [movieMeta, lowEndMode]);
 
   const nextEpisodeInfo = useMemo(() => {
     if (playerKind !== 'series') return null;
@@ -1159,7 +1159,7 @@ function KenjiTvApp() {
     const payload = buildBackupPayload({ addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode });
     setBackupText(payload);
     const copied = await copyTextSafe(payload);
-    showToast(copied ? 'JSON generado y copiado' : 'JSON generado (cópialo del cuadro)');
+    showToast(copied ? 'JSON generado y copiado' : 'JSON generado (copialo del cuadro)');
   }, [addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode, showToast]);
 
   const handleCopyDiagnostics = useCallback(async () => {
@@ -1167,12 +1167,12 @@ function KenjiTvApp() {
       'KenjiTV 1.23.0',
       `Modo: ${isTvMode ? 'TV' : 'Celular'} | Ahorro: ${lowEndMode ? 'ON' : 'OFF'}`,
       `Addons activos: ${activeAddonsCount}/${addons.length} | M3U: ${m3uPlaylists.filter((m) => m.enabled).length}/${m3uPlaylists.length}`,
-      `Catálogo: ${moviesList.length} pelis, ${seriesList.length} series, ${liveList.length} TV`,
-      `Streams caídos sesión: ${deadStreamIds.length}`,
+      `Catalogo: ${moviesList.length} pelis, ${seriesList.length} series, ${liveList.length} TV`,
+      `Streams caidos sesion: ${deadStreamIds.length}`,
     ].join('\n');
     setBackupText(summary);
     const copied = await copyTextSafe(summary);
-    showToast(copied ? 'Diagnóstico copiado' : 'Diagnóstico listo en el cuadro');
+    showToast(copied ? 'Diagnostico copiado' : 'Diagnostico listo en el cuadro');
   }, [isTvMode, lowEndMode, activeAddonsCount, addons.length, m3uPlaylists, moviesList.length, seriesList.length, liveList.length, deadStreamIds.length, showToast]);
 
   const handleImportBackup = useCallback(() => {
@@ -1187,7 +1187,7 @@ function KenjiTvApp() {
       setLowEndMode(imported.lowEndMode);
       showToast('Respaldo JSON restaurado');
     } catch {
-      showToast('JSON inválido: revisa el texto pegado');
+      showToast('JSON invalido: revisa el texto pegado');
     }
   }, [backupText, showToast]);
 
@@ -1209,7 +1209,7 @@ function KenjiTvApp() {
     setAddonStatusMap(nextAddonStatus);
     setM3uStatusMap(nextM3uStatus);
     setIsProbingHealth(false);
-    showToast('Diagnóstico de salud completado');
+    showToast('Diagnostico de salud completado');
   }, [isProbingHealth, addons, m3uPlaylists, addonStatusMap, m3uStatusMap, showToast]);
 
   const toggleLibrary = useCallback((id) => {
@@ -1253,7 +1253,7 @@ function KenjiTvApp() {
     const res = await fetchJsonDetailed(normalized, 6500);
     setIsInstalling(false);
     if (!res?.ok || !res?.data || typeof res.data !== 'object') {
-      setUrlError('No se pudo leer un manifest JSON válido desde esa URL.');
+      setUrlError('No se pudo leer un manifest JSON valido desde esa URL.');
       return;
     }
     const manifest = res.data;
@@ -1305,13 +1305,13 @@ function KenjiTvApp() {
       <SafeAreaView style={styles.onboardingWrap}>
         <StatusBar barStyle="light-content" backgroundColor="#05060b" />
         <KenjiLogo />
-        <Text style={styles.onboardingTitle}>¿Dónde usarás KenjiTV?</Text>
-        <Text style={styles.onboardingSub}>Guardaremos tu preferencia para este dispositivo. Podrás cambiarla en Ajustes.</Text>
+        <Text style={styles.onboardingTitle}>¿Donde usaras KenjiTV?</Text>
+        <Text style={styles.onboardingSub}>Guardaremos tu preferencia para este dispositivo. Podras cambiarla en Ajustes.</Text>
         <View style={styles.onboardingRow}>
           <TvFocusable style={styles.modeCard} onPress={() => selectDeviceMode('phone')}>
             <Ionicons name="phone-portrait-outline" size={38} color="#f43f5e" />
             <Text style={styles.modeTitle}>Celular</Text>
-            <Text style={styles.modeDesc}>Interfaz táctil, pestañas inferiores y giro automático.</Text>
+            <Text style={styles.modeDesc}>Interfaz tactil, pestanas inferiores y giro automatico.</Text>
           </TvFocusable>
           <TvFocusable style={[styles.modeCard, styles.modeCardTv]} hasTVPreferredFocus onPress={() => selectDeviceMode('tv')}>
             <Ionicons name="tv-outline" size={38} color="#38bdf8" />
@@ -1335,8 +1335,6 @@ function KenjiTvApp() {
 
   const numCols = isTvMode ? 4 : 2;
   const gridKey = `${isTvMode ? 'tv' : 'ph'}-${lowEndMode ? 'low' : 'std'}-${numCols}`;
-  const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
-  const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
 
   const closePlayer = () => {
     setPlayerStream(null);
@@ -1436,8 +1434,8 @@ function KenjiTvApp() {
         </View>
       )}
 
-      {activeTab === 'peliculas' && <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes." />}
-      {activeTab === 'series' && <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes." />}
+      {activeTab === 'peliculas' && <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay peliculas cargadas todavia. Pulsa Sync en Ajustes." />}
+      {activeTab === 'series' && <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavia. Pulsa Sync en Ajustes." />}
 
       {activeTab === 'tv' && (
         <View style={styles.body}>
@@ -1495,7 +1493,7 @@ function KenjiTvApp() {
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={handleExportBackup}><Ionicons name="download-outline" size={14} color="#4ade80" /><Text style={styles.actionChipText}>Exportar JSON</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={handleImportBackup}><Ionicons name="cloud-upload-outline" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Importar JSON</Text></TvFocusable>
-              <TvFocusable style={styles.actionChip} onPress={handleCopyDiagnostics}><Ionicons name="clipboard-outline" size={14} color="#a78bfa" /><Text style={styles.actionChipText}>Copiar diagnóstico</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={handleCopyDiagnostics}><Ionicons name="clipboard-outline" size={14} color="#a78bfa" /><Text style={styles.actionChipText}>Copiar diagnostico</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={handleProbeHealth} disabled={isProbingHealth}>
                 {isProbingHealth ? <ActivityIndicator size="small" color="#fbbf24" /> : <Ionicons name="pulse-outline" size={14} color="#fbbf24" />}
                 <Text style={styles.actionChipText}>Probar salud</Text>
@@ -1503,7 +1501,7 @@ function KenjiTvApp() {
             </View>
             <TextInput
               style={[styles.input, { marginTop: 10, minHeight: 92, textAlignVertical: 'top' }]}
-              placeholder="Pega aquí un JSON de respaldo para restaurar o pulsa Exportar JSON..."
+              placeholder="Pega aqui un JSON de respaldo para restaurar o pulsa Exportar JSON..."
               placeholderTextColor="#64748b"
               value={backupText}
               onChangeText={setBackupText}
