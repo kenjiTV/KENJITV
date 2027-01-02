@@ -54,6 +54,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
 class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
@@ -63,12 +64,20 @@ class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
     player = this@KenjiMedia3PlayerView.exoPlayer
   }
 
-  var onStateChange: ((String, Long, Long) -> Unit)? = null
+  private var pendingUrl: String? = null
+  private var pendingPaused: Boolean = false
+  private var pendingSpeed: Float = 1f
+  private var pendingVolume: Float = 1f
+  private var pendingMuted: Boolean = false
+  private var released: Boolean = false
+
+  var onStateChange: ((String, Long, Long, String?) -> Unit)? = null
 
   init {
     addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     exoPlayer.addListener(object : Player.Listener {
       override fun onPlaybackStateChanged(playbackState: Int) {
+        if (released) return
         val label = when (playbackState) {
           Player.STATE_BUFFERING -> "Cargando..."
           Player.STATE_READY -> "Reproduciendo"
@@ -78,22 +87,31 @@ class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
         onStateChange?.invoke(
           label,
           exoPlayer.currentPosition.coerceAtLeast(0L),
-          exoPlayer.duration.coerceAtLeast(0L)
+          exoPlayer.duration.coerceAtLeast(0L),
+          null
         )
       }
 
       override fun onPlayerError(error: PlaybackException) {
+        if (released) return
+        val msg = error.errorCodeName ?: error.message ?: "Error Media3"
         onStateChange?.invoke(
           "Error Media3",
           exoPlayer.currentPosition.coerceAtLeast(0L),
-          exoPlayer.duration.coerceAtLeast(0L)
+          exoPlayer.duration.coerceAtLeast(0L),
+          msg
         )
       }
     })
   }
 
-  fun setSourceUrl(url: String?, paused: Boolean, speed: Float) {
-    exoPlayer.setPlaybackSpeed(speed.coerceIn(0.25f, 3.0f))
+  fun updatePlayback(url: String? = pendingUrl, paused: Boolean = pendingPaused, speed: Float = pendingSpeed) {
+    if (released) return
+    pendingUrl = url
+    pendingPaused = paused
+    pendingSpeed = speed.coerceIn(0.25f, 3.0f)
+
+    exoPlayer.setPlaybackSpeed(pendingSpeed)
     if (url.isNullOrBlank()) {
       exoPlayer.stop()
       return
@@ -103,19 +121,33 @@ class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
       exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(url)))
       exoPlayer.prepare()
     }
-    exoPlayer.playWhenReady = !paused
+    exoPlayer.playWhenReady = !pendingPaused
+  }
+
+  fun setResizeModeName(mode: String?) {
+    if (released) return
+    playerView.resizeMode = when (mode?.lowercase()) {
+      "cover", "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+      "fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+      else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    }
   }
 
   fun seekToMs(ms: Long) {
+    if (released) return
     exoPlayer.seekTo(ms.coerceAtLeast(0L))
   }
 
   fun setVolumeGain(gain: Float, muted: Boolean) {
-    exoPlayer.volume = if (muted) 0f else gain.coerceIn(0f, 1.5f)
+    if (released) return
+    pendingVolume = gain.coerceIn(0f, 1.5f)
+    pendingMuted = muted
+    exoPlayer.volume = if (pendingMuted) 0f else pendingVolume
   }
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
+    released = true
     exoPlayer.release()
   }
 }
@@ -156,19 +188,18 @@ import com.facebook.react.uimanager.annotations.ReactProp
 import com.facebook.react.uimanager.events.RCTEventEmitter
 
 class KenjiMedia3PlayerManager : SimpleViewManager<KenjiMedia3PlayerView>() {
-  private var sourceUrl: String? = null
-  private var paused: Boolean = false
-  private var speed: Float = 1f
-
   override fun getName(): String = "KenjiMedia3PlayerView"
 
   override fun createViewInstance(reactContext: ThemedReactContext): KenjiMedia3PlayerView {
     val view = KenjiMedia3PlayerView(reactContext)
-    view.onStateChange = { state, posMs, durMs ->
+    view.onStateChange = { state, posMs, durMs, errorMsg ->
       val payload = Arguments.createMap().apply {
         putString("state", state)
         putDouble("positionMs", posMs.toDouble())
         putDouble("durationMs", durMs.toDouble())
+        if (!errorMsg.isNullOrBlank()) {
+          putString("error", errorMsg)
+        }
       }
       reactContext
         .getJSModule(RCTEventEmitter::class.java)
@@ -181,31 +212,43 @@ class KenjiMedia3PlayerManager : SimpleViewManager<KenjiMedia3PlayerView>() {
     "onMedia3State" to mapOf("registrationName" to "onMedia3State")
   )
 
+  override fun getCommandsMap(): MutableMap<String, Int> = mutableMapOf(
+    "seekTo" to 1,
+    "setVolume" to 2
+  )
+
   @ReactProp(name = "sourceUrl")
   fun setSourceUrl(view: KenjiMedia3PlayerView, url: String?) {
-    sourceUrl = url
-    view.setSourceUrl(sourceUrl, paused, speed)
+    view.updatePlayback(url = url)
   }
 
   @ReactProp(name = "paused", defaultBoolean = false)
   fun setPaused(view: KenjiMedia3PlayerView, isPaused: Boolean) {
-    paused = isPaused
-    view.setSourceUrl(sourceUrl, paused, speed)
+    view.updatePlayback(paused = isPaused)
   }
 
   @ReactProp(name = "speed", defaultFloat = 1f)
   fun setSpeed(view: KenjiMedia3PlayerView, playbackSpeed: Float) {
-    speed = playbackSpeed
-    view.setSourceUrl(sourceUrl, paused, speed)
+    view.updatePlayback(speed = playbackSpeed)
+  }
+
+  @ReactProp(name = "resizeMode")
+  fun setResizeMode(view: KenjiMedia3PlayerView, resizeMode: String?) {
+    view.setResizeModeName(resizeMode)
+  }
+
+  @ReactProp(name = "muted", defaultBoolean = false)
+  fun setMuted(view: KenjiMedia3PlayerView, isMuted: Boolean) {
+    view.setVolumeGain(1f, isMuted)
   }
 
   override fun receiveCommand(root: KenjiMedia3PlayerView, commandId: String?, args: ReadableArray?) {
     when (commandId) {
-      "seekTo" -> {
+      "seekTo", "1" -> {
         val ms = args?.getDouble(0)?.toLong() ?: 0L
         root.seekToMs(ms)
       }
-      "setVolume" -> {
+      "setVolume", "2" -> {
         val gain = args?.getDouble(0)?.toFloat() ?: 1f
         val muted = args?.getBoolean(1) ?: false
         root.setVolumeGain(gain, muted)
@@ -241,11 +284,13 @@ function patchAppGradle(androidRoot) {
   let content = fs.readFileSync(gradlePath, 'utf8');
   const snippet = [
     `    implementation "androidx.media3:media3-exoplayer:${MEDIA3_VERSION}"`,
+    `    implementation "androidx.media3:media3-exoplayer-hls:${MEDIA3_VERSION}"`,
+    `    implementation "androidx.media3:media3-exoplayer-dash:${MEDIA3_VERSION}"`,
     `    implementation "androidx.media3:media3-ui:${MEDIA3_VERSION}"`,
     `    implementation "io.coil-kt:coil:${COIL_VERSION}"`,
   ].join('\n');
 
-  if (!content.includes('androidx.media3:media3-exoplayer')) {
+  if (!content.includes('androidx.media3:media3-exoplayer-hls')) {
     content = content.replace(/dependencies\s*\{/, `dependencies {\n${snippet}`);
     fs.writeFileSync(gradlePath, content);
   }
