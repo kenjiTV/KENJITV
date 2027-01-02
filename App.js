@@ -37,13 +37,13 @@ import {
   deduplicateAndSortStreams,
 } from './src/services/stremio';
 
-const ADDONS_KEY = '@kenjitv_addons_v20';
-const LIBRARY_KEY = '@kenjitv_library_v20';
-const HISTORY_KEY = '@kenjitv_history_v20';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v20';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v18';
+const ADDONS_KEY = '@kenjitv_addons_v21';
+const LIBRARY_KEY = '@kenjitv_library_v21';
+const HISTORY_KEY = '@kenjitv_history_v21';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v22';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v19';
 const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v12';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v10';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v11';
 const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
 const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
@@ -75,310 +75,42 @@ const LIVE_GENRE_FILTERS = [
 ];
 
 const DEFAULT_M3U_PLAYLISTS = [
-  {
-    id: 'iptv-latam',
-    name: 'IPTV-Org LATAM',
-    url: 'https://iptv-org.github.io/iptv/regions/latam.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-master',
-    name: 'TecnoTV Master',
-    url: 'https://tecnotv.club/kk8t/listamaster.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-deportes',
-    name: 'TecnoTV Deportiva',
-    url: 'https://tecnotv.club/kk8t/listadeportiva.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-peliculas',
-    name: 'TecnoTV Películas',
-    url: 'https://tecnotv.club/kk8t/peliculas.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista2',
-    name: 'TecnoTV Lista 2',
-    url: 'https://tecnotv.club/kk8t/lista2.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista3',
-    name: 'TecnoTV Lista 3',
-    url: 'https://tecnotv.club/kk8t/lista3.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista4',
-    name: 'TecnoTV Lista 4',
-    url: 'https://tecnotv.club/kk8t/lista4.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista5',
-    name: 'TecnoTV Lista 5',
-    url: 'https://tecnotv.club/kk8t/lista5.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista6',
-    name: 'TecnoTV Lista 6',
-    url: 'https://tecnotv.club/kk8t/lista6.m3u',
-    enabled: true,
-  },
-  {
-    id: 'tecnotv-lista7',
-    name: 'TecnoTV Lista 7',
-    url: 'https://tecnotv.club/kk8t/lista7.m3u',
-    enabled: true,
-  },
-  {
-    id: 'iptv-pr',
-    name: 'IPTV-Org Puerto Rico',
-    url: 'https://iptv-org.github.io/iptv/countries/pr.m3u',
-    enabled: true,
-  },
-  {
-    id: 'iptv-us',
-    name: 'IPTV-Org USA',
-    url: 'https://iptv-org.github.io/iptv/countries/us.m3u',
-    enabled: true,
-  },
-  {
-    id: 'iptv-spa',
-    name: 'IPTV-Org Español',
-    url: 'https://iptv-org.github.io/iptv/languages/spa.m3u',
-    enabled: true,
-  },
+  { id: 'iptv-latam', name: 'IPTV-Org LATAM', url: 'https://iptv-org.github.io/iptv/regions/latam.m3u', enabled: true },
+  { id: 'tecnotv-master', name: 'TecnoTV Master', url: 'https://tecnotv.club/kk8t/listamaster.m3u', enabled: true },
+  { id: 'tecnotv-deportes', name: 'TecnoTV Deportiva', url: 'https://tecnotv.club/kk8t/listadeportiva.m3u', enabled: true },
+  { id: 'tecnotv-peliculas', name: 'TecnoTV Películas', url: 'https://tecnotv.club/kk8t/peliculas.m3u', enabled: true },
+  { id: 'tecnotv-lista2', name: 'TecnoTV Lista 2', url: 'https://tecnotv.club/kk8t/lista2.m3u', enabled: true },
+  { id: 'tecnotv-lista3', name: 'TecnoTV Lista 3', url: 'https://tecnotv.club/kk8t/lista3.m3u', enabled: true },
+  { id: 'tecnotv-lista4', name: 'TecnoTV Lista 4', url: 'https://tecnotv.club/kk8t/lista4.m3u', enabled: true },
+  { id: 'tecnotv-lista5', name: 'TecnoTV Lista 5', url: 'https://tecnotv.club/kk8t/lista5.m3u', enabled: true },
+  { id: 'tecnotv-lista6', name: 'TecnoTV Lista 6', url: 'https://tecnotv.club/kk8t/lista6.m3u', enabled: true },
+  { id: 'tecnotv-lista7', name: 'TecnoTV Lista 7', url: 'https://tecnotv.club/kk8t/lista7.m3u', enabled: true },
+  { id: 'iptv-pr', name: 'IPTV-Org Puerto Rico', url: 'https://iptv-org.github.io/iptv/countries/pr.m3u', enabled: true },
+  { id: 'iptv-us', name: 'IPTV-Org USA', url: 'https://iptv-org.github.io/iptv/countries/us.m3u', enabled: true },
+  { id: 'iptv-spa', name: 'IPTV-Org Español', url: 'https://iptv-org.github.io/iptv/languages/spa.m3u', enabled: true },
 ];
 
 const INITIAL_ADDONS = [
-  {
-    id: 'cinemeta',
-    name: 'Cinemeta Catalog',
-    type: 'Catalogo',
-    description: 'Catalogo oficial de peliculas y series con posters y metadatos.',
-    url: 'https://v3-cinemeta.strem.io/manifest.json',
-    enabled: true,
-    version: '3.0.0',
-    resources: ['catalog', 'meta'],
-    catalogs: [
-      { type: 'movie', id: 'top' },
-      { type: 'series', id: 'top' },
-    ],
-  },
-  {
-    id: 'cyberflix',
-    name: 'Cyberflix Catalog',
-    type: 'Catalogo',
-    description: 'Catalogos amplios de peliculas y series por plataforma y genero.',
-    url: 'https://cyberflix.strem.fun/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog'],
-    catalogs: [],
-  },
-  {
-    id: 'streaming-catalogs',
-    name: 'Streaming Catalogs',
-    type: 'Catalogo',
-    description: 'Catalogos de servicios de streaming.',
-    url: 'https://7a82163c306e-stremio-streaming-catalogs.baby-beamup.club/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog'],
-    catalogs: [],
-  },
-  {
-    id: 'tmdb-catalog',
-    name: 'TMDB Catalog',
-    type: 'Catalogo',
-    description: 'Catalogo TMDB de estrenos, populares y series.',
-    url: 'https://94c8e0f71d-tmdb-catalog.strem.io/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog'],
-    catalogs: [],
-  },
-  {
-    id: 'nuvehub-plus',
-    name: 'NuveHub Plus',
-    type: 'Streams',
-    description: 'Addon personalizado NuveHub Plus.',
-    url: 'https://plus.nuvehub.app/kG_GKyFSM4JkGSfrBlsl3c9Z0IwVbdF1K04QVsxcnvXx70UiQXfbheaDsmHPN6FF/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'addon-latam',
-    name: 'AddonLatam',
-    type: 'Streams',
-    description: 'Addon de contenido latino.',
-    url: 'https://addonlatam.duckdns.org/esV8YSx6tDqun9O6rP6D1UmZ/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'aiostreams',
-    name: 'AIOStreams',
-    type: 'Streams',
-    description: 'Agregador AIOStreams configurado.',
-    url: 'https://aiostreams-stable.forthewizards.uk/stremio/0ca31fd7-88c6-4e4d-888c-918d07be7825/eyJpIjoiUnprR3pjN1JQSlVLV2ZTZ3hwNDRXQT09IiwiZSI6IjY2cE80cDBUNnFzS3dlOXBQK1JTd1E9PSIsInQiOiJhIn0/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'torrentio-latam',
-    name: 'Torrentio ES/LAT',
-    type: 'Streams',
-    description: 'Proveedores en espanol y latino con filtro de calidad.',
-    url: 'https://torrentio.strem.fun/providers=ilcorsaronero,mejortorrent,wolfmax4k,cinecalidad,thepiratebay|language=spanish,latino|qualityfilter=threed,scr/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'peerflix',
-    name: 'Peerflix',
-    type: 'Streams',
-    description: 'Addon Peerflix codificado.',
-    url: 'https://addon.peerflix.mov/enc_BOBqVmCLWfMPIz0beJRV1D281eCdbjmLKeolWMzMmhSYl07-tWNwpa7tBeb915aMhzYnEhcxnDXB-kvM1HMffHOORVjFwdU3YNEqNI8zlwTj-08-r0MLQh6e6D2JM6QEUM5_jc-6BM-thp51GlDlcMs7zTDUv3VPG_tCLwpsA_ALMn-kPLLwH9hgAyWUBvvs4Enc1fi8jcCy8WvVNvzDmdwF-4tQkK3vPl-qgB_Xm5ZBTi-L3-awtueQcJzNDcM_Astru9WlIo_sgukZIrsxy8RQX7Uvm4glDShA/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'opensubs',
-    name: 'OpenSubtitles Pro',
-    type: 'Subtitulos',
-    description: 'Subtitulos en espanol, ingles y otros idiomas.',
-    url: 'https://opensubtitles-v3.strem.io/manifest.json',
-    enabled: true,
-    version: '3.1.0',
-    resources: ['subtitles'],
-    catalogs: [],
-  },
-  {
-    id: 'torrentio-global',
-    name: 'Torrentio Global',
-    type: 'Streams',
-    description: 'Múltiples trackers y proveedores globales.',
-    url: 'https://torrentio.strem.fun/providers=yts,eztv,rarbg,1337x,ext,thepiratebay,kickasstorrents,torrentgalaxy,uindex,knaben,magnetdl,horriblesubs,nyaasi,animetosho,tokyotosho,anidex,nekobt,rutor,rutracker,comando,bludv,micoleaodublado,torrent9,ilcorsaronero,mejortorrent,wolfmax4k,besttorrents/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'mediafusion-elf',
-    name: 'MediaFusion ElfHosted',
-    type: 'Streams',
-    description: 'Streams y eventos en vivo vía MediaFusion.',
-    url: 'https://mediafusion.elfhosted.com/D-s4cDoakykJyG8BL1DyHRM4hBTS0ndStkhoByVkrZEqD3FXIE_HqcGsXZNG8_AsKiqFr7CAgzVRHrfOVfwTJ8QUqpo9wNiFTX0xhynKw5EDIHAJmUeuBMJvAhCgpqT-Sob5DcqHnbOxzkqUjEGkSTfWP4SySq5Z2wB9TcEan2_JpqJ21_tLa4s_THaUhM8JTJ40LeJnJouZxL9HcN02AHHxGgUx13jE8b4PU5retpII83KgKkNC0TgJbXlPjqWbYHQeFFEL-0bdG2Bg0L_q3m66jN6o4lxwvaGY1B02sfbMhlOZdDw7SB8_GQELMaVXOKAgqfjwglS2SRTQBbf542o3o_zylxw91OQuNFjBJK1TEsxBO5ph8HP3SYnKx4hGVJQJ1bxhOecweFM7v7487eLTrzuxeo69K6wJ-OWUYDiWVd40bP9Su0we4a7FfJB0bpWHiNzsQs4vgdA7Np6Lw2nYhje0sNKLN0R340pGak9i-5HNg5MpuNTb4Qpxn9qa_Diyz1g7OdT8D3uy8KCM7xFY9YnaZ3mhVUUJPUykpEbBBQ94OW2zjdLtsW18U1dnwVN9dY7I4gL1wyKHLtkZIYGJaUwhnSojSrlBmMt9JzmHZdMpTnOCkPJn8trSN4cJ-eXWvi5BP-XS_smL2a-HtdgnLu_r7HJ3gPmX8lAaN7HvwvQ6duhoGtczUNboTXqvPiirNL4rDSrf-kam9DNUuuHYF5jFhBoFnL9RAgaLHjtAiMninXd1kUreIN_Ag2V3lIyfcBZgavC_Grp8ciHzTIkvU1D4u8ceSxkOFmBbZtGsSnypJ-nwdG2wuKORfzaxyPHFjy-WO5t5i5zlvk-58REN8fyqFkdAtNFAxh2pHAsRwKCml6ihgrKlftbfwug01HCJk-kCaHg8ZjapsSAhqtn0cv2qYy2HtvBAUAdQ_E_Y_vRGWS3RonlD9NUHfAYxjPUJNsgu9nQyLGn6QzfTjrSS2nDE-FXwF4siM1n_n0uwZLZ5uyt9Wc861O0IkHM0j5a8agXFanR7XwiIxvD30QPw/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'aiostreams-elf',
-    name: 'AIOStreams ElfHosted',
-    type: 'Streams',
-    description: 'Agregador AIOStreams en ElfHosted.',
-    url: 'https://aiostreams.elfhosted.com/stremio/23cc55df-c069-4377-9f01-52d76293256c/eyJpIjoiVXNjcmVVandhQ3JmZE5DdkI2cHJzdz09IiwiZSI6ImpaOGI4VGd3V0JkT3dESXZqTUtJQUlsdG5OZzVSMnhGWmxHNnByclNzblU9IiwidCI6ImEifQ/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'stremio-latino',
-    name: 'Stremio Latino',
-    type: 'Catalogo',
-    description: 'Catálogo latino para Stremio.',
-    url: 'https://965d83ef8484-stremio-latino.baby-beamup.club/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog'],
-    catalogs: [],
-  },
-  {
-    id: 'ltan-anime',
-    name: 'LTAN Anime',
-    type: 'Catalogo',
-    description: 'Catálogo y streams de anime.',
-    url: 'https://ltan-anime.jarvhi.com/addon/eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMjU1MTktODU4ZmI0MDYifQ.eyJzdWIiOiI2YjM4N2YzMjk0M2ViNDM0ZTU1NzdmODEiLCJhdWQiOiJsdGFuLWFuaW1lIiwianRpIjoiOWYxZWNlZTMtMzcxYi00NTU2LThlZGUtOTg3N2M3YmJmMzdmIiwiaWF0IjoxNzk4ODY0NzQxLCJleHAiOjE4MDQwNDg3NDB9.z3k_mtd43qIaioXkGIrkWbfxPaluXOeRxyhoxy1C5oBpnU9ss9AkuaPXGhNFKDQcWoH6tNJquIxxXop1jY_WAw/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog', 'stream'],
-    catalogs: [],
-  },
-  {
-    id: 'latinobox',
-    name: 'LatinoBox',
-    type: 'Streams',
-    description: 'Enlaces y catálogos en español latino.',
-    url: 'https://latinobox.daleplay.biz/c/eyJ1c2VyS2V5IjoidXNyX3AycF9lNTU3ZTg4ZWVmMTA4ZGY4ZmY0IiwidG9yYm94QXBpS2V5IjoiIiwiYWxsZGVicmlkQXBpS2V5IjoiIiwicmVhbGRlYnJpZEFwaUtleSI6IiIsInJlc29sdXRpb25zIjpbIjIxNjBwIiwiMTA4MHAiLCI3MjBwIiwiNDgwcCJdLCJtYXhTaXplR0IiOjEyMCwiYWxsb3dDYW0iOmZhbHNlLCJvbmx5Q2FjaGVkIjpmYWxzZSwiaW5jbHVkZUNhdGFsb2dzIjp0cnVlLCJsYW5nTW9kZSI6ImNhc2NhZGVfbGF0aW5vIiwidiI6Mn0/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog', 'stream'],
-    catalogs: [],
-  },
-  {
-    id: 'hispasubs',
-    name: 'HispaSubs',
-    type: 'Subtitulos',
-    description: 'Subtítulos en español.',
-    url: 'https://hispasubs.ak-forge.workers.dev/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['subtitles'],
-    catalogs: [],
-  },
-  {
-    id: 'vegettoson83',
-    name: 'Vegettoson83',
-    type: 'Streams',
-    description: 'Addon personalizado de streams.',
-    url: 'https://123456.vegettoson83.workers.dev/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'comet-elf',
-    name: 'Comet ElfHosted',
-    type: 'Streams',
-    description: 'Scraper rápido de streams (ES/LAT/EN).',
-    url: 'https://comet.elfhosted.com/eyJtYXhSZXN1bHRzUGVyUmVzb2x1dGlvbiI6MCwibWF4U2l6ZSI6MCwiY2FjaGVkT25seSI6ZmFsc2UsInNvcnRDYWNoZWRVbmNhY2hlZFRvZ2V0aGVyIjpmYWxzZSwicmVtb3ZlVHJhc2giOnRydWUsInJlc3VsdEZvcm1hdCI6WyJhbGwiXSwiZGVicmlkU2VydmljZXMiOltdLCJlbmFibGVUb3JyZW50IjpmYWxzZSwiZGVkdXBsaWNhdGVTdHJlYW1zIjpmYWxzZSwic2NyYXBlRGVicmlkQWNjb3VudFRvcnJlbnRzIjpmYWxzZSwiZGVicmlkU3RyZWFtUHJveHlQYXNzd29yZCI6IiIsImxhbmd1YWdlcyI6eyJyZXF1aXJlZCI6WyJlbiIsImVzIiwibGEiXSwiYWxsb3dlZCI6WyJlbiIsImVzIiwibGEiXSwiZXhjbHVkZSI6WyJlbiIsImVzIiwibGEiXSwicHJlZmVycmVkIjpbImxhIl19LCJyZXNvbHV0aW9ucyI6e30sIm9wdGlvbnMiOnsicmVtb3ZlX3JhbmtzX3VuZGVyIjotMTAwMDAwMDAwMDAsImFsbG93X2VuZ2xpc2hfaW5fbGFuZ3VhZ2VzIjpmYWxzZSwicmVtb3ZlX3Vua25vd25fbGFuZ3VhZ2VzIjpmYWxzZX19/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['stream'],
-    catalogs: [],
-  },
-  {
-    id: 'netflix-catalog',
-    name: 'Netflix Catalog',
-    type: 'Catalogo',
-    description: 'Catálogo de títulos de Netflix.',
-    url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibTo6OjE3OTg4NjUwNDk0NjU6MDowOg%3D%3D/manifest.json',
-    enabled: true,
-    version: '1.0.0',
-    resources: ['catalog'],
-    catalogs: [],
-  },
+  { id: 'cinemeta', name: 'Cinemeta Catalog', type: 'Catalogo', description: 'Catalogo oficial de peliculas y series con posters y metadatos.', url: 'https://v3-cinemeta.strem.io/manifest.json', enabled: true, version: '3.0.0', resources: ['catalog', 'meta'], catalogs: [{ type: 'movie', id: 'top' }, { type: 'series', id: 'top' }] },
+  { id: 'cyberflix', name: 'Cyberflix Catalog', type: 'Catalogo', description: 'Catalogos amplios de peliculas y series por plataforma y genero.', url: 'https://cyberflix.strem.fun/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'streaming-catalogs', name: 'Streaming Catalogs', type: 'Catalogo', description: 'Catalogos de servicios de streaming.', url: 'https://7a82163c306e-stremio-streaming-catalogs.baby-beamup.club/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'tmdb-catalog', name: 'TMDB Catalog', type: 'Catalogo', description: 'Catalogo TMDB de estrenos, populares y series.', url: 'https://94c8e0f71d-tmdb-catalog.strem.io/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'nuvehub-plus', name: 'NuveHub Plus', type: 'Streams', description: 'Addon personalizado NuveHub Plus.', url: 'https://plus.nuvehub.app/kG_GKyFSM4JkGSfrBlsl3c9Z0IwVbdF1K04QVsxcnvXx70UiQXfbheaDsmHPN6FF/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'addon-latam', name: 'AddonLatam', type: 'Streams', description: 'Addon de contenido latino.', url: 'https://addonlatam.duckdns.org/esV8YSx6tDqun9O6rP6D1UmZ/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'aiostreams', name: 'AIOStreams', type: 'Streams', description: 'Agregador AIOStreams configurado.', url: 'https://aiostreams-stable.forthewizards.uk/stremio/0ca31fd7-88c6-4e4d-888c-918d07be7825/eyJpIjoiUnprR3pjN1JQSlVLV2ZTZ3hwNDRXQT09IiwiZSI6IjY2cE80cDBUNnFzS3dlOXBQK1JTd1E9PSIsInQiOiJhIn0/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'torrentio-latam', name: 'Torrentio ES/LAT', type: 'Streams', description: 'Proveedores en espanol y latino con filtro de calidad.', url: 'https://torrentio.strem.fun/providers=ilcorsaronero,mejortorrent,wolfmax4k,cinecalidad,thepiratebay|language=spanish,latino|qualityfilter=threed,scr/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'peerflix', name: 'Peerflix', type: 'Streams', description: 'Addon Peerflix codificado.', url: 'https://addon.peerflix.mov/enc_BOBqVmCLWfMPIz0beJRV1D281eCdbjmLKeolWMzMmhSYl07-tWNwpa7tBeb915aMhzYnEhcxnDXB-kvM1HMffHOORVjFwdU3YNEqNI8zlwTj-08-r0MLQh6e6D2JM6QEUM5_jc-6BM-thp51GlDlcMs7zTDUv3VPG_tCLwpsA_ALMn-kPLLwH9hgAyWUBvvs4Enc1fi8jcCy8WvVNvzDmdwF-4tQkK3vPl-qgB_Xm5ZBTi-L3-awtueQcJzNDcM_Astru9WlIo_sgukZIrsxy8RQX7Uvm4glDShA/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'opensubs', name: 'OpenSubtitles Pro', type: 'Subtitulos', description: 'Subtitulos en espanol, ingles y otros idiomas.', url: 'https://opensubtitles-v3.strem.io/manifest.json', enabled: true, version: '3.1.0', resources: ['subtitles'], catalogs: [] },
+  { id: 'torrentio-global', name: 'Torrentio Global', type: 'Streams', description: 'Múltiples trackers y proveedores globales.', url: 'https://torrentio.strem.fun/providers=yts,eztv,rarbg,1337x,ext,thepiratebay,kickasstorrents,torrentgalaxy,uindex,knaben,magnetdl,horriblesubs,nyaasi,animetosho,tokyotosho,anidex,nekobt,rutor,rutracker,comando,bludv,micoleaodublado,torrent9,ilcorsaronero,mejortorrent,wolfmax4k,besttorrents/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'mediafusion-elf', name: 'MediaFusion ElfHosted', type: 'Streams', description: 'Streams y eventos en vivo vía MediaFusion.', url: 'https://mediafusion.elfhosted.com/D-s4cDoakykJyG8BL1DyHRM4hBTS0ndStkhoByVkrZEqD3FXIE_HqcGsXZNG8_AsKiqFr7CAgzVRHrfOVfwTJ8QUqpo9wNiFTX0xhynKw5EDIHAJmUeuBMJvAhCgpqT-Sob5DcqHnbOxzkqUjEGkSTfWP4SySq5Z2wB9TcEan2_JpqJ21_tLa4s_THaUhM8JTJ40LeJnJouZxL9HcN02AHHxGgUx13jE8b4PU5retpII83KgKkNC0TgJbXlPjqWbYHQeFFEL-0bdG2Bg0L_q3m66jN6o4lxwvaGY1B02sfbMhlOZdDw7SB8_GQELMaVXOKAgqfjwglS2SRTQBbf542o3o_zylxw91OQuNFjBJK1TEsxBO5ph8HP3SYnKx4hGVJQJ1bxhOecweFM7v7487eLTrzuxeo69K6wJ-OWUYDiWVd40bP9Su0we4a7FfJB0bpWHiNzsQs4vgdA7Np6Lw2nYhje0sNKLN0R340pGak9i-5HNg5MpuNTb4Qpxn9qa_Diyz1g7OdT8D3uy8KCM7xFY9YnaZ3mhVUUJPUykpEbBBQ94OW2zjdLtsW18U1dnwVN9dY7I4gL1wyKHLtkZIYGJaUwhnSojSrlBmMt9JzmHZdMpTnOCkPJn8trSN4cJ-eXWvi5BP-XS_smL2a-HtdgnLu_r7HJ3gPmX8lAaN7HvwvQ6duhoGtczUNboTXqvPiirNL4rDSrf-kam9DNUuuHYF5jFhBoFnL9RAgaLHjtAiMninXd1kUreIN_Ag2V3lIyfcBZgavC_Grp8ciHzTIkvU1D4u8ceSxkOFmBbZtGsSnypJ-nwdG2wuKORfzaxyPHFjy-WO5t5i5zlvk-58REN8fyqFkdAtNFAxh2pHAsRwKCml6ihgrKlftbfwug01HCJk-kCaHg8ZjapsSAhqtn0cv2qYy2HtvBAUAdQ_E_Y_vRGWS3RonlD9NUHfAYxjPUJNsgu9nQyLGn6QzfTjrSS2nDE-FXwF4siM1n_n0uwZLZ5uyt9Wc861O0IkHM0j5a8agXFanR7XwiIxvD30QPw/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'aiostreams-elf', name: 'AIOStreams ElfHosted', type: 'Streams', description: 'Agregador AIOStreams en ElfHosted.', url: 'https://aiostreams.elfhosted.com/stremio/23cc55df-c069-4377-9f01-52d76293256c/eyJpIjoiVXNjcmVVandhQ3JmZE5DdkI2cHJzdz09IiwiZSI6ImpaOGI4VGd3V0JkT3dESXZqTUtJQUlsdG5OZzVSMnhGWmxHNnByclNzblU9IiwidCI6ImEifQ/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'stremio-latino', name: 'Stremio Latino', type: 'Catalogo', description: 'Catálogo latino para Stremio.', url: 'https://965d83ef8484-stremio-latino.baby-beamup.club/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
+  { id: 'ltan-anime', name: 'LTAN Anime', type: 'Catalogo', description: 'Catálogo y streams de anime.', url: 'https://ltan-anime.jarvhi.com/addon/eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMjU1MTktODU4ZmI0MDYifQ.eyJzdWIiOiI2YjM4N2YzMjk0M2ViNDM0ZTU1NzdmODEiLCJhdWQiOiJsdGFuLWFuaW1lIiwianRpIjoiOWYxZWNlZTMtMzcxYi00NTU2LThlZGUtOTg3N2M3YmJmMzdmIiwiaWF0IjoxNzk4ODY0NzQxLCJleHAiOjE4MDQwNDg3NDB9.z3k_mtd43qIaioXkGIrkWbfxPaluXOeRxyhoxy1C5oBpnU9ss9AkuaPXGhNFKDQcWoH6tNJquIxxXop1jY_WAw/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
+  { id: 'latinobox', name: 'LatinoBox', type: 'Streams', description: 'Enlaces y catálogos en español latino.', url: 'https://latinobox.daleplay.biz/c/eyJ1c2VyS2V5IjoidXNyX3AycF9lNTU3ZTg4ZWVmMTA4ZGY4ZmY0IiwidG9yYm94QXBpS2V5IjoiIiwiYWxsZGVicmlkQXBpS2V5IjoiIiwicmVhbGRlYnJpZEFwaUtleSI6IiIsInJlc29sdXRpb25zIjpbIjIxNjBwIiwiMTA4MHAiLCI3MjBwIiwiNDgwcCJdLCJtYXhTaXplR0IiOjEyMCwiYWxsb3dDYW0iOmZhbHNlLCJvbmx5Q2FjaGVkIjpmYWxzZSwiaW5jbHVkZUNhdGFsb2dzIjp0cnVlLCJsYW5nTW9kZSI6ImNhc2NhZGVfbGF0aW5vIiwidiI6Mn0/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog', 'stream'], catalogs: [] },
+  { id: 'hispasubs', name: 'HispaSubs', type: 'Subtitulos', description: 'Subtítulos en español.', url: 'https://hispasubs.ak-forge.workers.dev/manifest.json', enabled: true, version: '1.0.0', resources: ['subtitles'], catalogs: [] },
+  { id: 'vegettoson83', name: 'Vegettoson83', type: 'Streams', description: 'Addon personalizado de streams.', url: 'https://123456.vegettoson83.workers.dev/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'comet-elf', name: 'Comet ElfHosted', type: 'Streams', description: 'Scraper rápido de streams (ES/LAT/EN).', url: 'https://comet.elfhosted.com/eyJtYXhSZXN1bHRzUGVyUmVzb2x1dGlvbiI6MCwibWF4U2l6ZSI6MCwiY2FjaGVkT25seSI6ZmFsc2UsInNvcnRDYWNoZWRVbmNhY2hlZFRvZ2V0aGVyIjpmYWxzZSwicmVtb3ZlVHJhc2giOnRydWUsInJlc3VsdEZvcm1hdCI6WyJhbGwiXSwiZGVicmlkU2VydmljZXMiOltdLCJlbmFibGVUb3JyZW50IjpmYWxzZSwiZGVkdXBsaWNhdGVTdHJlYW1zIjpmYWxzZSwic2NyYXBlRGVicmlkQWNjb3VudFRvcnJlbnRzIjpmYWxzZSwiZGVicmlkU3RyZWFtUHJveHlQYXNzd29yZCI6IiIsImxhbmd1YWdlcyI6eyJyZXF1aXJlZCI6WyJlbiIsImVzIiwibGEiXSwiYWxsb3dlZCI6WyJlbiIsImVzIiwibGEiXSwiZXhjbHVkZSI6WyJlbiIsImVzIiwibGEiXSwicHJlZmVycmVkIjpbImxhIl19LCJyZXNvbHV0aW9ucyI6e30sIm9wdGlvbnMiOnsicmVtb3ZlX3JhbmtzX3VuZGVyIjotMTAwMDAwMDAwMDAsImFsbG93X2VuZ2xpc2hfaW5fbGFuZ3VhZ2VzIjpmYWxzZSwicmVtb3ZlX3Vua25vd25fbGFuZ3VhZ2VzIjpmYWxzZX19/manifest.json', enabled: true, version: '1.0.0', resources: ['stream'], catalogs: [] },
+  { id: 'netflix-catalog', name: 'Netflix Catalog', type: 'Catalogo', description: 'Catálogo de títulos de Netflix.', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibTo6OjE3OTg4NjUwNDk0NjU6MDowOg%3D%3D/manifest.json', enabled: true, version: '1.0.0', resources: ['catalog'], catalogs: [] },
 ];
 
 const INITIAL_CATALOG = [
@@ -397,8 +129,7 @@ const INITIAL_CATALOG = [
     accent: '#e11d48',
     poster: 'https://images.metahub.space/poster/medium/tt0816692/img',
     backdrop: 'https://images.metahub.space/background/medium/tt0816692/img',
-    description:
-      'En una metropolis iluminada por neones, un piloto intercepta una senal orbital que altera el rumbo de la ciudad.',
+    description: 'En una metropolis iluminada por neones, un piloto intercepta una senal orbital que altera el rumbo de la ciudad.',
     streams: [
       {
         id: 's1',
@@ -414,6 +145,37 @@ const INITIAL_CATALOG = [
     ],
   },
 ];
+
+class PlayerErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {}
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.playerFallbackWrap}>
+          <Ionicons name="warning-outline" size={42} color="#f43f5e" />
+          <Text style={styles.playerFallbackTitle}>El reproductor interno no pudo abrir este enlace</Text>
+          <View style={styles.rowWrap}>
+            <TouchableOpacity style={styles.primaryCta} onPress={this.props.onExternalOpen}>
+              <Ionicons name="open-outline" size={16} color="#fff" />
+              <Text style={styles.primaryCtaText}>Abrir en app externa</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondaryCta} onPress={this.props.onClose}>
+              <Text style={styles.secondaryCtaText}>Cerrar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function mergeByUrlOrId(savedList, defaultsList) {
   const saved = Array.isArray(savedList) ? savedList : [];
@@ -437,51 +199,27 @@ function classifyLiveChannel(item) {
   const playlistId = String(item?.sourceAddonId || '');
 
   let country = 'Latino';
-  if (playlistId === 'iptv-pr' || /\bPR\b|PUERTO RICO|PRTV|WAPA|TELEMUNDO PR|WIPR|TELEONCE/.test(blob)) {
-    country = 'PR';
-  } else if (playlistId === 'iptv-us' || /\bUSA\b|\bUS\b|ABC |CBS |NBC |FOX |CNN|ESPN US|HBO/.test(blob)) {
-    country = 'US';
-  } else if (/\bSPA\b|ESPAÑA|SPAIN|ANTENA 3|TELECINCO|LA 1|MOVISTAR|TVE/.test(blob)) {
-    country = 'ES';
-  } else if (/\bMEX\b|MEXICO|MÉXICO|TELEVISA|AZTECA|CANAL 5/.test(blob)) {
-    country = 'MX';
-  } else if (/\bCOL\b|COLOMBIA|CARACOL|RCN/.test(blob)) {
-    country = 'CO';
-  } else if (/\bARG\b|ARGENTINA|TELEFE|TN |TYC/.test(blob)) {
-    country = 'AR';
-  } else if (/\bCHL\b|CHILE|CHV|MEGA|TVN/.test(blob)) {
-    country = 'CL';
-  }
+  if (playlistId === 'iptv-pr' || /\bPR\b|PUERTO RICO|PRTV|WAPA|TELEMUNDO PR|WIPR|TELEONCE/.test(blob)) country = 'PR';
+  else if (playlistId === 'iptv-us' || /\bUSA\b|\bUS\b|ABC |CBS |NBC |FOX |CNN|ESPN US|HBO/.test(blob)) country = 'US';
+  else if (/\bSPA\b|ESPAÑA|SPAIN|ANTENA 3|TELECINCO|LA 1|MOVISTAR|TVE/.test(blob)) country = 'ES';
+  else if (/\bMEX\b|MEXICO|MÉXICO|TELEVISA|AZTECA|CANAL 5/.test(blob)) country = 'MX';
+  else if (/\bCOL\b|COLOMBIA|CARACOL|RCN/.test(blob)) country = 'CO';
+  else if (/\bARG\b|ARGENTINA|TELEFE|TN |TYC/.test(blob)) country = 'AR';
+  else if (/\bCHL\b|CHILE|CHV|MEGA|TVN/.test(blob)) country = 'CL';
 
   let category = 'Entretenimiento';
-  if (playlistId === 'tecnotv-deportes' || /SPORT|DEPORT|ESPN|FOX SPORT|GOL|BEIN|UFC|NBA|NFL|FUTBOL|FÚTBOL|DAZN|DIRECTV SPORT/.test(blob)) {
-    category = 'Deportes';
-  } else if (playlistId === 'tecnotv-peliculas' || /MOVIE|PELI|CINE|HBO|TNT|CINEMAX|AMC|SONY|WARNER/.test(blob)) {
-    category = 'Peliculas';
-  } else if (/NEWS|NOTICI|24H|CNN|BBC|TELEMUNDO 47|FORO TV|AL ROJO VIVO/.test(blob)) {
-    category = 'Noticias';
-  } else if (/KIDS|INFANT|CARTOON|NICK|DISNEY|ANIME|TOON/.test(blob)) {
-    category = 'Infantil';
-  } else if (/MUSIC|MÚSICA|MTV|VH1|HTV|RADIO/.test(blob)) {
-    category = 'Musica';
-  }
+  if (playlistId === 'tecnotv-deportes' || /SPORT|DEPORT|ESPN|FOX SPORT|GOL|BEIN|UFC|NBA|NFL|FUTBOL|FÚTBOL|DAZN|DIRECTV SPORT/.test(blob)) category = 'Deportes';
+  else if (playlistId === 'tecnotv-peliculas' || /MOVIE|PELI|CINE|HBO|TNT|CINEMAX|AMC|SONY|WARNER/.test(blob)) category = 'Peliculas';
+  else if (/NEWS|NOTICI|24H|CNN|BBC|TELEMUNDO 47|FORO TV|AL ROJO VIVO/.test(blob)) category = 'Noticias';
+  else if (/KIDS|INFANT|CARTOON|NICK|DISNEY|ANIME|TOON/.test(blob)) category = 'Infantil';
+  else if (/MUSIC|MÚSICA|MTV|VH1|HTV|RADIO/.test(blob)) category = 'Musica';
 
   const priority = country === 'PR' ? 0 : ['Latino', 'MX', 'CO', 'AR', 'CL', 'ES'].includes(country) ? 1 : 2;
   return { country, category, priority };
 }
 
-function TvFocusable({
-  children,
-  style,
-  focusedStyle,
-  onPress,
-  onLongPress,
-  hasTVPreferredFocus = false,
-  disabled = false,
-  activeOpacity = 0.88,
-}) {
+function TvFocusable({ children, style, focusedStyle, onPress, onLongPress, hasTVPreferredFocus = false, disabled = false, activeOpacity = 0.88 }) {
   const [focused, setFocused] = useState(false);
-
   return (
     <TouchableOpacity
       activeOpacity={activeOpacity}
@@ -501,13 +239,9 @@ function TvFocusable({
 function normalizeAddonManifestUrl(rawUrl) {
   let url = String(rawUrl || '').trim();
   if (!url) return '';
-  if (url.toLowerCase().startsWith('stremio://')) {
-    url = 'https://' + url.slice('stremio://'.length);
-  }
+  if (url.toLowerCase().startsWith('stremio://')) url = 'https://' + url.slice('stremio://'.length);
   url = url.replace(/\/+$/, '');
-  if (!/\/manifest\.json(\?|$)/i.test(url) && !url.includes('?')) {
-    url = `${url}/manifest.json`;
-  }
+  if (!/\/manifest\.json(\?|$)/i.test(url) && !url.includes('?')) url = `${url}/manifest.json`;
   return url;
 }
 
@@ -547,19 +281,20 @@ function buildCategorySections(items, lowEndMode = false, currentYear = 2027) {
   const sortedByYear = [...items].sort((a, b) => parseYearNumber(b) - parseYearNumber(a));
   const recentCutoff = currentYear - 1;
   const estrenos = sortedByYear.filter((item) => parseYearNumber(item) >= recentCutoff);
-  const estrenoItems = (estrenos.length > 0 ? estrenos : sortedByYear).slice(0, lowEndMode ? 12 : 36);
+  const estrenoSource = estrenos.length > 0 ? estrenos : sortedByYear;
+  const estrenoItems = lowEndMode ? estrenoSource.slice(0, 250) : estrenoSource;
 
   const byGenre = new Map();
   for (const item of sortedByYear) {
     const genre = normalizeGenreLabel(item);
     if (!byGenre.has(genre)) byGenre.set(genre, []);
     const bucket = byGenre.get(genre);
-    if (bucket.length < (lowEndMode ? 12 : 40)) bucket.push(item);
+    if (!lowEndMode || bucket.length < 400) bucket.push(item);
   }
 
   const genreSections = Array.from(byGenre.entries())
     .sort((a, b) => b[1].length - a[1].length)
-    .slice(0, lowEndMode ? 6 : 14)
+    .slice(0, lowEndMode ? 20 : 60)
     .map(([title, data]) => ({ key: `cat-${title}`, title, data, isPremier: false }));
 
   return [{ key: 'estrenos', title: 'Estrenos', data: estrenoItems, isPremier: true }, ...genreSections];
@@ -585,35 +320,24 @@ function getInitials(name = '') {
 }
 
 async function fetchSeriesMetaVideos(rawId, fallbackPoster = '', sourceAddonUrl = '') {
-  if (!rawId) {
-    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
-  }
+  if (!rawId) return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
   const candidateUrls = [];
   if (sourceAddonUrl) {
     const base = getBaseUrl(sourceAddonUrl);
     if (base) candidateUrls.push(`${base}/meta/series/${encodeURIComponent(rawId)}.json`);
   }
-  if (rawId.startsWith('tt')) {
-    candidateUrls.push(`https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(rawId)}.json`);
-  }
-  if (candidateUrls.length === 0) {
-    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
-  }
+  if (rawId.startsWith('tt')) candidateUrls.push(`https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(rawId)}.json`);
+  if (candidateUrls.length === 0) return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
 
   let videos = [];
   for (const url of candidateUrls) {
     try {
-      const res = await fetchJsonDetailed(url, 5500);
+      const res = await fetchJsonDetailed(url, 5000);
       const list = Array.isArray(res?.data?.meta?.videos) ? res.data.meta.videos : [];
-      if (list.length > 0) {
-        videos = list;
-        break;
-      }
+      if (list.length > 0) { videos = list; break; }
     } catch {}
   }
-  if (videos.length === 0) {
-    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
-  }
+  if (videos.length === 0) return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
 
   const map = new Map();
   for (const v of videos) {
@@ -631,102 +355,56 @@ async function fetchSeriesMetaVideos(rawId, fallbackPoster = '', sourceAddonUrl 
       thumbnail: v?.thumbnail || fallbackPoster || '',
     });
   }
-
   const seasons = Array.from(map.keys()).sort((a, b) => a - b);
   const episodesBySeason = {};
-  for (const s of seasons) {
-    episodesBySeason[s] = map.get(s).sort((a, b) => a.episode - b.episode);
-  }
-  return {
-    seasons: seasons.length > 0 ? seasons : [1],
-    episodesBySeason: seasons.length > 0 ? episodesBySeason : { 1: buildFallbackEpisodes(1) },
-  };
+  for (const s of seasons) episodesBySeason[s] = map.get(s).sort((a, b) => a.episode - b.episode);
+  return { seasons: seasons.length > 0 ? seasons : [1], episodesBySeason: seasons.length > 0 ? episodesBySeason : { 1: buildFallbackEpisodes(1) } };
 }
 
 async function fetchMovieMetaDetails(rawId, fallbackItem) {
-  const empty = {
-    runtime: fallbackItem?.duration || '2h 00m',
-    genres: [normalizeGenreLabel(fallbackItem)],
-    cast: [],
-    description: fallbackItem?.description || '',
-    backdrop: fallbackItem?.backdrop || '',
-  };
+  const empty = { runtime: fallbackItem?.duration || '2h 00m', genres: [normalizeGenreLabel(fallbackItem)], cast: [], description: fallbackItem?.description || '', backdrop: fallbackItem?.backdrop || '' };
   if (!rawId || !rawId.startsWith('tt')) return empty;
-
   try {
     const url = `https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(rawId)}.json`;
-    const res = await fetchJsonDetailed(url, 5500);
+    const res = await fetchJsonDetailed(url, 5000);
     const meta = res?.data?.meta;
     if (!meta) return empty;
-
     const rawCast = Array.isArray(meta.cast) ? meta.cast : [];
     const cast = rawCast.slice(0, 8).map((person, idx) => {
       const name = typeof person === 'string' ? person : person?.name || `Actor ${idx + 1}`;
-      return {
-        id: `cast-${idx}`,
-        name,
-        initials: getInitials(name),
-        color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
-      };
+      return { id: `cast-${idx}`, name, initials: getInitials(name), color: AVATAR_COLORS[idx % AVATAR_COLORS.length] };
     });
-
-    const genres =
-      Array.isArray(meta.genres) && meta.genres.length > 0
-        ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g }))
-        : empty.genres;
-
-    return {
-      runtime: meta.runtime || empty.runtime,
-      genres,
-      cast,
-      description: meta.description || empty.description,
-      backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop,
-    };
-  } catch {
-    return empty;
-  }
+    const genres = Array.isArray(meta.genres) && meta.genres.length > 0 ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g })) : empty.genres;
+    return { runtime: meta.runtime || empty.runtime, genres, cast, description: meta.description || empty.description, backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop };
+  } catch { return empty; }
 }
 
 async function runInBatches(items, batchSize, worker) {
   const results = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const chunk = items.slice(i, i + batchSize);
-    const chunkRes = await Promise.all(
-      chunk.map(async (entry) => {
-        try {
-          return await worker(entry);
-        } catch {
-          return null;
-        }
-      })
-    );
-    results.push(...chunkRes.filter(Boolean));
+    const chunkRes = await Promise.allSettled(chunk.map((entry) => worker(entry)));
+    for (const r of chunkRes) {
+      if (r.status === 'fulfilled' && r.value != null) results.push(r.value);
+    }
   }
   return results;
 }
 
-function parseM3uFallback(text, playlist, maxChannels = 1200) {
+function parseM3uFallback(text, playlist, maxChannels = 2500) {
   const lines = String(text || '').split(/\r?\n/);
   const channels = [];
   let pendingMeta = null;
-
   for (let i = 0; i < lines.length && channels.length < maxChannels; i += 1) {
     const line = lines[i].trim();
     if (!line) continue;
-
     if (line.startsWith('#EXTINF')) {
       const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
       const groupMatch = line.match(/group-title="([^"]+)"/i);
       const commaIdx = line.lastIndexOf(',');
-      const title = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : `Canal ${channels.length + 1}`;
-      pendingMeta = {
-        title: title || `Canal ${channels.length + 1}`,
-        logo: logoMatch ? logoMatch[1] : '',
-        group: groupMatch ? groupMatch[1] : playlist.name,
-      };
+      pendingMeta = { title: (commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '') || `Canal ${channels.length + 1}`, logo: logoMatch ? logoMatch[1] : '', group: groupMatch ? groupMatch[1] : playlist.name };
       continue;
     }
-
     if (/^https?:\/\//i.test(line)) {
       const meta = pendingMeta || { title: `Canal ${channels.length + 1}`, logo: '', group: playlist.name };
       const baseChannel = {
@@ -746,88 +424,46 @@ function parseM3uFallback(text, playlist, maxChannels = 1200) {
         poster: meta.logo || '',
         backdrop: meta.logo || '',
         description: `Canal IPTV de ${playlist.name}.`,
-        streams: [
-          {
-            id: `m3u-s-${playlist.id}-${channels.length}`,
-            addonId: playlist.id,
-            label: `${playlist.name} • Directo`,
-            size: 'HLS/M3U',
-            speed: playlist.name,
-            url: line,
-            isDirectHttp: true,
-            isBridge: false,
-            isP2P: false,
-          },
-        ],
+        streams: [{ id: `m3u-s-${playlist.id}-${channels.length}`, addonId: playlist.id, label: `${playlist.name} • Directo`, size: 'HLS/M3U', speed: playlist.name, url: line, isDirectHttp: true, isBridge: false, isP2P: false }],
       };
-      const cls = classifyLiveChannel(baseChannel);
-      channels.push({ ...baseChannel, ...cls });
+      channels.push({ ...baseChannel, ...classifyLiveChannel(baseChannel) });
       pendingMeta = null;
     }
   }
-
   return channels;
 }
 
 async function loadPlaylistSafe(playlist, lowEndMode) {
-  const cap = lowEndMode ? 250 : 1200;
+  const cap = lowEndMode ? 600 : 2500;
   try {
     const list = await fetchM3uChannels(playlist);
     if (Array.isArray(list) && list.length > 0) {
-      const capped = list.slice(0, cap).map((ch) => ({
-        ...ch,
-        sourceAddonId: ch.sourceAddonId || playlist.id,
-        ...classifyLiveChannel({ ...ch, sourceAddonId: ch.sourceAddonId || playlist.id }),
-      }));
+      const capped = list.slice(0, cap).map((ch) => ({ ...ch, sourceAddonId: ch.sourceAddonId || playlist.id, ...classifyLiveChannel({ ...ch, sourceAddonId: ch.sourceAddonId || playlist.id }) }));
       return { items: capped, status: `${capped.length} canales` };
     }
   } catch {}
-
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), lowEndMode ? 7000 : 10000);
+    const timer = setTimeout(() => controller.abort(), lowEndMode ? 5500 : 7500);
     const res = await fetch(playlist.url, { signal: controller.signal, headers: { Accept: '*/*' } });
     clearTimeout(timer);
     if (!res.ok) return { items: [], status: `HTTP ${res.status}` };
     const text = await res.text();
     const parsed = parseM3uFallback(text, playlist, cap);
     return { items: parsed, status: parsed.length > 0 ? `${parsed.length} canales` : 'Vacía' };
-  } catch {
-    return { items: [], status: 'Sin conexión' };
-  }
+  } catch { return { items: [], status: 'Sin conexión' }; }
 }
 
-const PosterCard = React.memo(function PosterCard({
-  item,
-  onPress,
-  onToggleLib,
-  inLib,
-  compact = false,
-  isTvMode = false,
-  lowEndMode = false,
-  showEstrenoBadge = false,
-}) {
+const PosterCard = React.memo(function PosterCard({ item, onPress, onToggleLib, inLib, compact = false, isTvMode = false, lowEndMode = false, showEstrenoBadge = false }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(item.poster) && !imgFailed;
-
   return (
     <TvFocusable
-      style={[
-        compact ? styles.railCard : isTvMode ? styles.tvGridCard : styles.gridCard,
-        { borderColor: showEstrenoBadge ? '#38bdf866' : (item.accent || '#e11d48') + '44' },
-        lowEndMode && { elevation: 0, shadowOpacity: 0 },
-      ]}
+      style={[compact ? styles.railCard : isTvMode ? styles.tvGridCard : styles.gridCard, { borderColor: showEstrenoBadge ? '#38bdf866' : (item.accent || '#e11d48') + '44' }, lowEndMode && { elevation: 0, shadowOpacity: 0 }]}
       focusedStyle={{ borderColor: '#38bdf8' }}
       onPress={() => onPress?.(item)}
     >
-      <View
-        style={[
-          styles.posterBox,
-          isTvMode && styles.tvPosterBox,
-          lowEndMode && styles.lowEndPosterBox,
-          { backgroundColor: item.color || '#111827' },
-        ]}
-      >
+      <View style={[styles.posterBox, isTvMode && styles.tvPosterBox, lowEndMode && styles.lowEndPosterBox, { backgroundColor: item.color || '#111827' }]}>
         {showImage ? (
           <CoilPosterImage uri={item.poster} style={styles.fillImg} resizeMode="cover" onError={() => setImgFailed(true)} />
         ) : (
@@ -836,63 +472,31 @@ const PosterCard = React.memo(function PosterCard({
             <Text style={styles.placeholderTitle} numberOfLines={2}>{item.title}</Text>
           </View>
         )}
-
         <View style={styles.ratingPill}>
-          <Ionicons
-            name={showEstrenoBadge ? 'sparkles' : item.type === 'TV en Vivo' ? 'radio' : 'star'}
-            size={11}
-            color={showEstrenoBadge || item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'}
-          />
-          <Text style={[styles.ratingText, (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' }]}>
-            {showEstrenoBadge ? 'ESTRENO' : item.rating}
-          </Text>
+          <Ionicons name={showEstrenoBadge ? 'sparkles' : item.type === 'TV en Vivo' ? 'radio' : 'star'} size={11} color={showEstrenoBadge || item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'} />
+          <Text style={[styles.ratingText, (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' }]}>{showEstrenoBadge ? 'ESTRENO' : item.rating}</Text>
         </View>
-
         {onToggleLib && (
           <TouchableOpacity style={styles.favBtn} onPress={() => onToggleLib(item.id)}>
             <Ionicons name={inLib ? 'heart' : 'heart-outline'} size={15} color={inLib ? '#f43f5e' : '#fff'} />
           </TouchableOpacity>
         )}
-
         {!lowEndMode && (
           <View style={styles.sourcePill}>
-            <Text style={styles.sourcePillText} numberOfLines={1}>
-              {item.type === 'TV en Vivo' && item.category ? `${item.country || 'TV'} • ${item.category}` : item.sourceName || item.type}
-            </Text>
+            <Text style={styles.sourcePillText} numberOfLines={1}>{item.type === 'TV en Vivo' && item.category ? `${item.country || 'TV'} • ${item.category}` : item.sourceName || item.type}</Text>
           </View>
         )}
       </View>
-
       <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
       <Text style={styles.cardMeta} numberOfLines={1}>{item.year} • {normalizeGenreLabel(item)}</Text>
     </TvFocusable>
   );
 });
 
-const CategoryHubSection = React.memo(function CategoryHubSection({
-  items,
-  selectedCategory,
-  onSelectCategory,
-  isTvMode,
-  lowEndMode,
-  libraryIds,
-  onPressItem,
-  onToggleLib,
-  renderGridItem,
-  gridKey,
-  numCols,
-  emptyLabel,
-}) {
+const CategoryHubSection = React.memo(function CategoryHubSection({ items, selectedCategory, onSelectCategory, isTvMode, lowEndMode, libraryIds, onPressItem, onToggleLib, renderGridItem, gridKey, numCols, emptyLabel }) {
   const sections = useMemo(() => buildCategorySections(items, lowEndMode), [items, lowEndMode]);
   const activeSection = useMemo(() => sections.find((s) => s.key === selectedCategory) || null, [sections, selectedCategory]);
-
-  if (items.length === 0) {
-    return (
-      <View style={styles.emptyHub}>
-        <Text style={styles.emptyText}>{emptyLabel}</Text>
-      </View>
-    );
-  }
+  if (items.length === 0) return <View style={styles.emptyHub}><Text style={styles.emptyText}>{emptyLabel}</Text></View>;
 
   return (
     <View style={styles.body}>
@@ -903,33 +507,15 @@ const CategoryHubSection = React.memo(function CategoryHubSection({
         {sections.map((sec) => {
           const active = selectedCategory === sec.key;
           return (
-            <TvFocusable
-              key={sec.key}
-              style={[styles.chip, sec.isPremier && styles.premierChip, active && styles.chipActive]}
-              onPress={() => onSelectCategory(sec.key)}
-            >
-              <Text style={[styles.chipText, sec.isPremier && styles.premierChipText, active && styles.chipTextActive]}>
-                {sec.title} ({sec.data.length})
-              </Text>
+            <TvFocusable key={sec.key} style={[styles.chip, sec.isPremier && styles.premierChip, active && styles.chipActive]} onPress={() => onSelectCategory(sec.key)}>
+              <Text style={[styles.chipText, sec.isPremier && styles.premierChipText, active && styles.chipTextActive]}>{sec.title} ({sec.data.length})</Text>
             </TvFocusable>
           );
         })}
       </ScrollView>
 
       {activeSection ? (
-        <FlatList
-          key={`${gridKey}-${activeSection.key}`}
-          data={activeSection.data}
-          numColumns={numCols}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.bodyContent}
-          columnWrapperStyle={styles.listRow}
-          removeClippedSubviews={!isTvMode}
-          initialNumToRender={numCols * 3}
-          maxToRenderPerBatch={numCols * 3}
-          windowSize={5}
-          renderItem={renderGridItem}
-        />
+        <FlatList key={`${gridKey}-${activeSection.key}`} data={activeSection.data} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} initialNumToRender={numCols * 4} maxToRenderPerBatch={numCols * 6} windowSize={7} renderItem={renderGridItem} />
       ) : (
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} removeClippedSubviews={!isTvMode}>
           {sections.map((sec) => (
@@ -937,13 +523,9 @@ const CategoryHubSection = React.memo(function CategoryHubSection({
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionTitleWrap}>
                   {sec.isPremier && <Ionicons name="sparkles" size={16} color="#38bdf8" />}
-                  <Text style={[styles.railTitle, sec.isPremier && styles.premierTitle]}>
-                    {sec.title} ({sec.data.length})
-                  </Text>
+                  <Text style={[styles.railTitle, sec.isPremier && styles.premierTitle]}>{sec.title} ({sec.data.length})</Text>
                 </View>
-                <TvFocusable onPress={() => onSelectCategory(sec.key)}>
-                  <Text style={styles.seeAllText}>Ver todo</Text>
-                </TvFocusable>
+                <TvFocusable onPress={() => onSelectCategory(sec.key)}><Text style={styles.seeAllText}>Ver todo</Text></TvFocusable>
               </View>
               <FlatList
                 horizontal
@@ -951,21 +533,10 @@ const CategoryHubSection = React.memo(function CategoryHubSection({
                 keyExtractor={(item) => `${sec.key}-${item.id}`}
                 showsHorizontalScrollIndicator={false}
                 removeClippedSubviews={!isTvMode}
-                initialNumToRender={5}
-                maxToRenderPerBatch={5}
-                windowSize={3}
-                renderItem={({ item }) => (
-                  <PosterCard
-                    item={item}
-                    compact
-                    isTvMode={isTvMode}
-                    lowEndMode={lowEndMode}
-                    showEstrenoBadge={sec.isPremier}
-                    inLib={libraryIds.includes(item.id)}
-                    onPress={onPressItem}
-                    onToggleLib={onToggleLib}
-                  />
-                )}
+                initialNumToRender={8}
+                maxToRenderPerBatch={12}
+                windowSize={5}
+                renderItem={({ item }) => <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} showEstrenoBadge={sec.isPremier} inLib={libraryIds.includes(item.id)} onPress={onPressItem} onToggleLib={onToggleLib} />}
               />
             </View>
           ))}
@@ -1056,28 +627,16 @@ export default function App() {
           AsyncStorage.getItem(LOW_END_KEY),
         ]);
         if (!mountedRef.current) return;
-        if (a) {
-          const parsed = JSON.parse(a);
-          setAddons(mergeByUrlOrId(parsed, INITIAL_ADDONS));
-        } else {
-          setAddons(INITIAL_ADDONS);
-        }
+        setAddons(a ? mergeByUrlOrId(JSON.parse(a), INITIAL_ADDONS) : INITIAL_ADDONS);
         if (l) setLibraryIds(JSON.parse(l));
         if (h) setHistory(JSON.parse(h));
         if (r) setRemoteCatalog(JSON.parse(r));
-        if (m) {
-          const parsedM3u = JSON.parse(m);
-          setM3uPlaylists(mergeByUrlOrId(parsedM3u, DEFAULT_M3U_PLAYLISTS));
-        } else {
-          setM3uPlaylists(DEFAULT_M3U_PLAYLISTS);
-        }
+        setM3uPlaylists(m ? mergeByUrlOrId(JSON.parse(m), DEFAULT_M3U_PLAYLISTS) : DEFAULT_M3U_PLAYLISTS);
         if (b) setBridgeUrl(b);
         if (s) setLastSyncAt(Number(s) || 0);
         if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
         if (le === 'true') setLowEndMode(true);
-      } catch {} finally {
-        if (mountedRef.current) setIsLoaded(true);
-      }
+      } catch {} finally { if (mountedRef.current) setIsLoaded(true); }
     };
     hydrate();
   }, []);
@@ -1089,7 +648,7 @@ export default function App() {
   useEffect(() => { if (isLoaded) AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {}); }, [history, isLoaded]);
   useEffect(() => {
     if (!isLoaded) return;
-    const cap = lowEndMode ? 400 : 1800;
+    const cap = lowEndMode ? 2500 : 8000;
     AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog.slice(0, cap))).catch(() => {});
   }, [remoteCatalog, isLoaded, lowEndMode]);
 
@@ -1100,11 +659,8 @@ export default function App() {
       try {
         const ScreenOrientation = require('expo-screen-orientation');
         if (!mounted || !ScreenOrientation?.lockAsync) return;
-        if (playerStream || isTvMode) {
-          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-        } else {
-          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
-        }
+        if (playerStream || isTvMode) await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+        else await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
       } catch {}
     };
     syncOrientation();
@@ -1135,87 +691,64 @@ export default function App() {
     async (addon, queryText = '') => {
       const baseUrl = getBaseUrl(addon.url);
       if (!baseUrl) return { items: [], status: 'URL inválida' };
-
-      const manifestRes = await fetchJsonDetailed(addon.url, lowEndMode ? 5500 : 8000);
+      const manifestRes = await fetchJsonDetailed(addon.url, lowEndMode ? 4200 : 5500);
       const manifest = manifestRes.ok ? manifestRes.data : null;
       const catalogs = (Array.isArray(manifest?.catalogs) && manifest.catalogs.length > 0 ? manifest.catalogs : addon.catalogs) || [];
       if (catalogs.length === 0) return { items: [], status: manifestRes.ok ? 'Sin catálogo' : manifestRes.status || 'Error' };
 
-      const results = [];
-      const seen = new Set();
-      const maxCatalogs = lowEndMode ? 4 : 20;
-      const maxPerPage = lowEndMode ? 25 : 100;
+      const maxCatalogs = lowEndMode ? 14 : 36;
+      const maxPerPage = lowEndMode ? 120 : 300;
+      const validCatalogs = catalogs.filter((c) => c?.type && c?.id).slice(0, maxCatalogs);
       let okCount = 0;
 
-      for (const cat of catalogs.slice(0, maxCatalogs)) {
-        if (!cat?.type || !cat?.id) continue;
-        const baseEndpoint = buildCatalogEndpoint(addon.url, cat, queryText);
-        if (!baseEndpoint) continue;
-
-        const candidateUrls = [baseEndpoint];
-        if (!queryText && !lowEndMode && Array.isArray(cat.extra) && cat.extra.some((e) => e?.name === 'skip')) {
-          candidateUrls.push(baseEndpoint.replace(/\.json(\?|$)/, '/skip=100.json$1'));
-        }
-
-        for (const endpoint of candidateUrls) {
-          const catRes = await fetchJsonDetailed(endpoint, lowEndMode ? 6000 : 8500);
-          if (!catRes.ok) continue;
-          okCount += 1;
-
+      const pageResults = await Promise.allSettled(
+        validCatalogs.map(async (cat) => {
+          const endpoint = buildCatalogEndpoint(addon.url, cat, queryText);
+          if (!endpoint) return { cat, metas: [] };
+          const catRes = await fetchJsonDetailed(endpoint, lowEndMode ? 4500 : 6000);
+          if (!catRes.ok) return { cat, metas: [] };
           const metas = (Array.isArray(catRes.data?.metas) && catRes.data.metas) || (Array.isArray(catRes.data?.items) && catRes.data.items) || [];
-          if (metas.length === 0) break;
+          return { cat, metas };
+        })
+      );
 
-          for (let i = 0; i < Math.min(metas.length, maxPerPage); i += 1) {
-            const m = metas[i];
-            const rawId = String(m?.id || m?.imdb_id || `${cat.id}-${i}`);
-            const uniqueId = `${addon.id}:${cat.type}:${rawId}`;
-            if (seen.has(uniqueId)) continue;
-            seen.add(uniqueId);
+      const results = [];
+      const seen = new Set();
 
-            const rawType = String(m?.type || cat.type || '').toLowerCase();
-            const isSeries = rawType === 'series' || rawType === 'anime' || rawType === 'show';
-            const isLive = rawType === 'tv' || rawType === 'channel' || rawType === 'live';
-
-            const embeddedStreams = Array.isArray(m?.streams)
-              ? m.streams
-                  .filter((s) => s?.url || s?.externalUrl || s?.ytId || s?.infoHash)
-                  .map((s, idx) => ({
-                    id: `cat-${addon.id}-${i}-${idx}`,
-                    addonId: addon.id,
-                    label: s.title || s.name || `${m?.name || addon.name} Directo`,
-                    size: s.url ? 'HTTP/HLS' : s.ytId ? 'YouTube' : s.externalUrl ? 'Web' : 'P2P',
-                    speed: addon.name,
-                    url: s.url || s.externalUrl || (s.ytId ? `https://www.youtube.com/watch?v=${s.ytId}` : ''),
-                    magnetUrl: buildMagnetFromStream(s),
-                    infoHash: extractInfoHash(s),
-                    isDirectHttp: Boolean(s.url && /^https?:\/\//i.test(s.url)),
-                    isBridge: false,
-                    isP2P: Boolean(!s.url && s.infoHash),
-                  }))
-              : [];
-
-            const itemBase = {
-              id: uniqueId,
-              rawId,
-              stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
-              sourceAddonId: addon.id,
-              sourceAddonUrl: addon.url,
-              sourceName: manifest?.name || addon.name,
-              title: m?.name || m?.title || 'Sin titulo',
-              year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || (isLive ? 'LIVE' : '2026'),
-              type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
-              rating: String(m?.imdbRating || m?.rating || (isLive ? 'LIVE' : '8.0')),
-              duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
-              genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
-              color: isLive ? '#082f49' : isSeries ? '#1e1b4b' : '#0f172a',
-              accent: isLive || isSeries ? '#38bdf8' : '#e11d48',
-              poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
-              backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
-              description: m?.description || `Catalogo de ${addon.name}.`,
-              streams: embeddedStreams,
-            };
-            results.push(isLive ? { ...itemBase, ...classifyLiveChannel(itemBase) } : itemBase);
-          }
+      for (const res of pageResults) {
+        if (res.status !== 'fulfilled') continue;
+        const { cat, metas } = res.value;
+        if (metas.length > 0) okCount += 1;
+        for (let i = 0; i < Math.min(metas.length, maxPerPage); i += 1) {
+          const m = metas[i];
+          const rawId = String(m?.id || m?.imdb_id || `${cat.id}-${i}`);
+          const uniqueId = `${addon.id}:${cat.type}:${rawId}`;
+          if (seen.has(uniqueId)) continue;
+          seen.add(uniqueId);
+          const rawType = String(m?.type || cat.type || '').toLowerCase();
+          const isSeries = rawType === 'series' || rawType === 'anime' || rawType === 'show';
+          const isLive = rawType === 'tv' || rawType === 'channel' || rawType === 'live';
+          const itemBase = {
+            id: uniqueId,
+            rawId,
+            stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
+            sourceAddonId: addon.id,
+            sourceAddonUrl: addon.url,
+            sourceName: manifest?.name || addon.name,
+            title: m?.name || m?.title || 'Sin titulo',
+            year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || (isLive ? 'LIVE' : '2026'),
+            type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
+            rating: String(m?.imdbRating || m?.rating || (isLive ? 'LIVE' : '8.0')),
+            duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
+            genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
+            color: isLive ? '#082f49' : isSeries ? '#1e1b4b' : '#0f172a',
+            accent: isLive || isSeries ? '#38bdf8' : '#e11d48',
+            poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
+            backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
+            description: m?.description || `Catalogo de ${addon.name}.`,
+            streams: [],
+          };
+          results.push(isLive ? { ...itemBase, ...classifyLiveChannel(itemBase) } : itemBase);
         }
       }
 
@@ -1229,35 +762,31 @@ export default function App() {
     async (force = false, silent = false) => {
       const now = Date.now();
       if (!force && lastSyncAt && now - lastSyncAt < SYNC_TTL_MS && (remoteCatalog.length > 0 || m3uChannels.length > 0)) return;
-
       setIsSyncing(true);
       const enabledAddons = addons.filter((a) => a.enabled);
       const enabledM3u = m3uPlaylists.filter((m) => m.enabled);
-      const concurrency = lowEndMode ? 1 : 3;
 
-      const perAddon = await runInBatches(enabledAddons, concurrency, (addon) => fetchAddonCatalogWithStatus(addon));
-      const perM3u = await runInBatches(enabledM3u, lowEndMode ? 1 : 2, (pl) => loadPlaylistSafe(pl, lowEndMode));
-
+      // 1) Prioridad: cargar catálogos de addons primero para mostrar pelis/series rápido
+      const perAddon = await runInBatches(enabledAddons, lowEndMode ? 4 : 6, (addon) => fetchAddonCatalogWithStatus(addon));
       if (!mountedRef.current) return;
-
       const nextAddonStatus = {};
       enabledAddons.forEach((addon, idx) => { nextAddonStatus[addon.id] = perAddon[idx]?.status || 'OK'; });
       setAddonStatusMap(nextAddonStatus);
+      const merged = perAddon.flatMap((x) => x?.items || []);
+      if (merged.length > 0 || force) setRemoteCatalog(merged);
 
+      // 2) En paralelo/segundo paso: cargar listas M3U sin bloquear pelis y series
+      const perM3u = await runInBatches(enabledM3u, lowEndMode ? 3 : 5, (pl) => loadPlaylistSafe(pl, lowEndMode));
+      if (!mountedRef.current) return;
       const nextM3uStatus = {};
       enabledM3u.forEach((pl, idx) => { nextM3uStatus[pl.id] = perM3u[idx]?.status || 'OK'; });
       setM3uStatusMap(nextM3uStatus);
-
-      const merged = perAddon.flatMap((x) => x?.items || []);
       const mergedM3u = perM3u.flatMap((x) => x?.items || []);
-
-      if (merged.length > 0 || force) setRemoteCatalog(merged);
       if (mergedM3u.length > 0 || force) setM3uChannels(mergedM3u);
 
       setLastSyncAt(now);
       AsyncStorage.setItem(LAST_SYNC_KEY, String(now)).catch(() => {});
       setIsSyncing(false);
-
       if (!silent) showToast(`${merged.length} titulos • ${mergedM3u.length} TV`);
     },
     [addons, m3uPlaylists, lastSyncAt, remoteCatalog.length, m3uChannels.length, lowEndMode, fetchAddonCatalogWithStatus, showToast]
@@ -1271,11 +800,11 @@ export default function App() {
     const timer = setTimeout(async () => {
       setIsSearchingRemote(true);
       const catalogAddons = addons.filter((a) => a.enabled);
-      const res = await runInBatches(catalogAddons, lowEndMode ? 1 : 2, (a) => fetchAddonCatalogWithStatus(a, q));
+      const res = await runInBatches(catalogAddons, lowEndMode ? 3 : 5, (a) => fetchAddonCatalogWithStatus(a, q));
       if (!mountedRef.current) return;
       setSearchResults(res.flatMap((r) => r?.items || []));
       setIsSearchingRemote(false);
-    }, 500);
+    }, 350);
     return () => clearTimeout(timer);
   }, [activeTab, searchQuery, addons, fetchAddonCatalogWithStatus, lowEndMode]);
 
@@ -1292,13 +821,13 @@ export default function App() {
       const fetched = [];
 
       if (item.rawId) {
-        await runInBatches(streamAddons, lowEndMode ? 1 : 3, async (addon) => {
+        await runInBatches(streamAddons, lowEndMode ? 3 : 5, async (addon) => {
           if (token !== modalTokenRef.current) return;
           const url = buildStreamEndpoint(addon.url, kind, item.rawId, sNum, eNum);
           if (!url) return;
-          const res = await fetchJsonDetailed(url, lowEndMode ? 4500 : 6500);
+          const res = await fetchJsonDetailed(url, lowEndMode ? 4000 : 5500);
           const list = Array.isArray(res?.data?.streams) ? res.data.streams : [];
-          list.slice(0, lowEndMode ? 5 : 12).forEach((s, i) => {
+          list.slice(0, lowEndMode ? 8 : 16).forEach((s, i) => {
             const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
             const externalUrl = typeof s?.externalUrl === 'string' ? s.externalUrl.trim() : '';
             const ytUrl = s?.ytId ? `https://www.youtube.com/watch?v=${s.ytId}` : '';
@@ -1314,17 +843,7 @@ export default function App() {
               id: `rem-${addon.id}-${i}`,
               addonId: addon.id,
               label: String(s.title || s.name || `${addon.name} Stream`).slice(0, 140),
-              size: s.behaviorHints?.videoSize
-                ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
-                : isDirectHttp
-                ? 'HTTP/HLS'
-                : isBridge
-                ? 'Bridge HTTP'
-                : ytUrl
-                ? 'YouTube'
-                : externalUrl
-                ? 'Externo'
-                : 'P2P',
+              size: s.behaviorHints?.videoSize ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB` : isDirectHttp ? 'HTTP/HLS' : isBridge ? 'Bridge HTTP' : ytUrl ? 'YouTube' : externalUrl ? 'Externo' : 'P2P',
               speed: addon.name,
               url: playableOrExternal,
               magnetUrl,
@@ -1341,34 +860,22 @@ export default function App() {
         if (token !== modalTokenRef.current || !mountedRef.current) return;
 
         if (kind !== 'tv' && subtitleAddons.length > 0) {
-          const subsNested = await runInBatches(subtitleAddons, 2, async (addon) => {
+          const subsNested = await runInBatches(subtitleAddons, 3, async (addon) => {
             if (token !== modalTokenRef.current) return [];
             const subUrl = buildSubtitlesEndpoint(addon.url, kind, item.rawId, sNum, eNum);
-            const res = await fetchJsonDetailed(subUrl, 5000);
+            const res = await fetchJsonDetailed(subUrl, 4500);
             const list = Array.isArray(res?.data?.subtitles) ? res.data.subtitles : [];
-            return list.slice(0, 12).map((sub, idx) => ({
-              id: `sub-${addon.id}-${idx}`,
-              lang: String(sub?.lang || 'UND').toUpperCase(),
-              label: sub?.name || sub?.id || addon.name,
-              url: sub?.url || '',
-            }));
+            return list.slice(0, 12).map((sub, idx) => ({ id: `sub-${addon.id}-${idx}`, lang: String(sub?.lang || 'UND').toUpperCase(), label: sub?.name || sub?.id || addon.name, url: sub?.url || '' }));
           });
-          if (token === modalTokenRef.current && mountedRef.current) {
-            setResolvedSubtitles(subsNested.flat().filter((s) => Boolean(s.url)));
-          }
+          if (token === modalTokenRef.current && mountedRef.current) setResolvedSubtitles(subsNested.flat().filter((s) => Boolean(s.url)));
         }
       }
 
       if (token !== modalTokenRef.current || !mountedRef.current) return;
-
       const combined = deduplicateAndSortStreams([...baseStreams, ...fetched]);
       setResolvedStreams(combined);
       if (combined.length === 0) {
-        setStreamStatusNote(
-          streamAddons.length === 0
-            ? 'No hay addons activos en Ajustes.'
-            : `Se consultaron ${streamAddons.length} addon(s) sin resultados para ${item.rawId}.`
-        );
+        setStreamStatusNote(streamAddons.length === 0 ? 'No hay addons activos en Ajustes.' : `Se consultaron ${streamAddons.length} addon(s) sin resultados para ${item.rawId}.`);
       }
       setIsLoadingStreams(false);
     },
@@ -1386,10 +893,8 @@ export default function App() {
       setMovieMeta(null);
       setResolvedStreams([]);
       const kind = getItemKind(item);
-      const initialSeason = 1;
-      const initialEp = 1;
-      setSeason(initialSeason);
-      setEpisode(initialEp);
+      setSeason(1);
+      setEpisode(1);
 
       if (kind === 'series') {
         setIsLoadingMeta(true);
@@ -1409,58 +914,47 @@ export default function App() {
         if (token !== modalTokenRef.current || !mountedRef.current) return;
         setMovieMeta(meta);
         setIsLoadingMeta(false);
-        loadStreamsForItem(item, initialSeason, initialEp, token);
+        loadStreamsForItem(item, 1, 1, token);
       } else {
         setResolvedStreams(Array.isArray(item.streams) ? item.streams : []);
-        loadStreamsForItem(item, initialSeason, initialEp, token);
+        loadStreamsForItem(item, 1, 1, token);
       }
     },
     [loadStreamsForItem]
   );
+
+  const openStreamUrl = useCallback(async (stream) => {
+    const targetUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
+    if (!targetUrl) { showToast('Stream sin enlace directo'); return; }
+    try { await Linking.openURL(targetUrl); } catch { showToast('No se pudo abrir en app externa'); }
+  }, [showToast]);
 
   const startPlayback = useCallback((item, stream) => {
     if (!stream || (!stream.url && !stream.magnetUrl)) {
       showToast('Este enlace no tiene URL reproducible');
       return;
     }
+    const targetUrl = String(stream.url || stream.magnetUrl || '');
+    if (targetUrl.startsWith('magnet:') && !stream.isBridge && !stream.isDirectHttp) {
+      showToast('Abriendo magnet en app externa...');
+      openStreamUrl(stream);
+      return;
+    }
     const safeItem = item || selectedItem || { id: 'player', title: 'Reproductor', stremType: 'movie', type: 'Pelicula' };
-    setPlayerItemSnapshot({
-      id: safeItem.id,
-      title: safeItem.title,
-      poster: safeItem.poster || '',
-      color: safeItem.color || '#05060b',
-      stremType: safeItem.stremType || 'movie',
-      type: safeItem.type || 'Pelicula',
-    });
+    setPlayerItemSnapshot({ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#05060b', stremType: safeItem.stremType || 'movie', type: safeItem.type || 'Pelicula' });
     setPlayerStream(stream);
     setSelectedItem(null);
     if (safeItem.id) {
-      setHistory((prev) => [
-        {
-          id: safeItem.id,
-          title: safeItem.title,
-          poster: safeItem.poster || '',
-          color: safeItem.color || '#1e293b',
-          streamLabel: stream?.label || 'Stream',
-          progress: 0.25,
-        },
-        ...prev.filter((h) => h.id !== safeItem.id),
-      ].slice(0, lowEndMode ? 4 : 10));
+      setHistory((prev) => [{ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: 0.25 }, ...prev.filter((h) => h.id !== safeItem.id)].slice(0, lowEndMode ? 4 : 10));
     }
-  }, [selectedItem, lowEndMode, showToast]);
+  }, [selectedItem, lowEndMode, showToast, openStreamUrl]);
 
-  const currentSeasonEpisodes = useMemo(
-    () => episodesBySeason[season] || buildFallbackEpisodes(season),
-    [episodesBySeason, season]
-  );
+  const currentSeasonEpisodes = useMemo(() => episodesBySeason[season] || buildFallbackEpisodes(season), [episodesBySeason, season]);
 
   const combinedCatalog = useMemo(() => {
     const map = new Map();
-    remoteCatalog.forEach((item) => {
-      if (!item?.id || map.has(item.id)) return;
-      map.set(item.id, item);
-    });
-    m3uChannels.forEach((ch) => { if (!ch?.id || map.has(ch.id)) return; map.set(ch.id, ch); });
+    remoteCatalog.forEach((item) => { if (item?.id && !map.has(item.id)) map.set(item.id, item); });
+    m3uChannels.forEach((ch) => { if (ch?.id && !map.has(ch.id)) map.set(ch.id, ch); });
     INITIAL_CATALOG.forEach((item) => { if (!map.has(item.id)) map.set(item.id, item); });
     return Array.from(map.values());
   }, [remoteCatalog, m3uChannels]);
@@ -1468,11 +962,7 @@ export default function App() {
   const moviesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'movie'), [combinedCatalog]);
   const seriesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'series'), [combinedCatalog]);
   const liveList = useMemo(
-    () =>
-      combinedCatalog
-        .filter((i) => getItemKind(i) === 'tv')
-        .map((ch) => ({ ...ch, ...(ch.country && ch.category ? {} : classifyLiveChannel(ch)) }))
-        .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
+    () => combinedCatalog.filter((i) => getItemKind(i) === 'tv').map((ch) => ({ ...ch, ...(ch.country && ch.category ? {} : classifyLiveChannel(ch)) })).sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
     [combinedCatalog]
   );
 
@@ -1480,26 +970,18 @@ export default function App() {
     if (!selectedItem || getItemKind(selectedItem) !== 'movie') return [];
     const targetGenre = normalizeGenreLabel(selectedItem);
     const sameGenre = moviesList.filter((m) => m.id !== selectedItem.id && normalizeGenreLabel(m) === targetGenre);
-    const pool = sameGenre.length > 0 ? sameGenre : moviesList.filter((m) => m.id !== selectedItem.id);
-    return pool.slice(0, lowEndMode ? 4 : 12);
+    return (sameGenre.length > 0 ? sameGenre : moviesList.filter((m) => m.id !== selectedItem.id)).slice(0, lowEndMode ? 6 : 20);
   }, [selectedItem, moviesList, lowEndMode]);
 
-  const filteredLiveList = useMemo(() => {
-    return liveList.filter((c) => {
-      const okCountry = liveCountryFilter === 'Todos' || c.country === liveCountryFilter;
-      const okCategory = liveCategoryFilter === 'Todos' || c.category === liveCategoryFilter;
-      return okCountry && okCategory;
-    });
-  }, [liveList, liveCountryFilter, liveCategoryFilter]);
+  const filteredLiveList = useMemo(
+    () => liveList.filter((c) => (liveCountryFilter === 'Todos' || c.country === liveCountryFilter) && (liveCategoryFilter === 'Todos' || c.category === liveCategoryFilter)),
+    [liveList, liveCountryFilter, liveCategoryFilter]
+  );
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const base = q.length >= 2 && searchResults.length > 0 ? searchResults : combinedCatalog;
-    return base.filter((item) => {
-      const okType = selectedType === 'Todos' || item.type === selectedType;
-      const okQuery = !q || item.title.toLowerCase().includes(q) || item.genre.toLowerCase().includes(q) || (item.sourceName || '').toLowerCase().includes(q);
-      return okType && okQuery;
-    });
+    return base.filter((item) => (selectedType === 'Todos' || item.type === selectedType) && (!q || item.title.toLowerCase().includes(q) || item.genre.toLowerCase().includes(q) || (item.sourceName || '').toLowerCase().includes(q)));
   }, [combinedCatalog, searchResults, searchQuery, selectedType]);
 
   const libraryItems = useMemo(() => combinedCatalog.filter((i) => libraryIds.includes(i.id)), [combinedCatalog, libraryIds]);
@@ -1514,8 +996,7 @@ export default function App() {
     if (!/^https?:\/\//i.test(trimmed)) { showToast('URL M3U invalida'); return; }
     const newPl = { id: `m3u-${Date.now()}`, name: m3uName.trim() || 'Lista M3U', url: trimmed, enabled: true };
     setM3uPlaylists((prev) => [newPl, ...prev]);
-    setM3uUrl('');
-    setM3uName('');
+    setM3uUrl(''); setM3uName('');
     showToast('Cargando M3U...');
     const res = await loadPlaylistSafe(newPl, lowEndMode);
     setM3uStatusMap((prev) => ({ ...prev, [newPl.id]: res.status }));
@@ -1549,7 +1030,7 @@ export default function App() {
     if (!/^https?:\/\//i.test(normalized)) { setUrlError('Usa una URL valida con http://, https:// o stremio://'); return; }
     if (addons.some((a) => a.url.toLowerCase() === normalized.toLowerCase())) { setUrlError('Ese addon ya esta instalado.'); return; }
     setIsInstalling(true);
-    const res = await fetchJsonDetailed(normalized, 8000);
+    const res = await fetchJsonDetailed(normalized, 6500);
     setIsInstalling(false);
     const manifest = res?.data;
     const hostName = normalized.replace(/^https?:\/\//i, '').split('/')[0];
@@ -1570,12 +1051,6 @@ export default function App() {
     setUrlSuccess(`Instalado: ${newAddon.name}`);
   };
 
-  const openStreamUrl = async (stream) => {
-    const targetUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
-    if (!targetUrl) { showToast('Stream sin enlace directo'); return; }
-    try { await Linking.openURL(targetUrl); } catch { showToast('No se pudo abrir en app externa'); }
-  };
-
   const copyMagnetUrl = async (url) => {
     if (!url) return;
     try {
@@ -1592,16 +1067,11 @@ export default function App() {
     const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
     const magnetUrl = trimmed.toLowerCase().startsWith('magnet:') ? trimmed : infoHash ? `magnet:?xt=urn:btih:${infoHash}` : trimmed;
     setResolvedSubtitles([]);
-    startPlayback(
-      { id: 'manual-p2p', title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' },
-      { id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true }
-    );
+    startPlayback({ id: 'manual-p2p', title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' }, { id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true });
   };
 
   const renderGridItem = useCallback(
-    ({ item }) => (
-      <PosterCard item={item} isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
-    ),
+    ({ item }) => <PosterCard item={item} isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />,
     [isTvMode, lowEndMode, libraryIds, openItemModal, toggleLibrary]
   );
 
@@ -1657,12 +1127,7 @@ export default function App() {
             {tabs.map((tab, idx) => {
               const active = activeTab === tab.id;
               return (
-                <TvFocusable
-                  key={tab.id}
-                  hasTVPreferredFocus={idx === 0}
-                  style={[styles.tvNavPill, active && styles.tvNavPillActive]}
-                  onPress={() => setActiveTab(tab.id)}
-                >
+                <TvFocusable key={tab.id} hasTVPreferredFocus={idx === 0} style={[styles.tvNavPill, active && styles.tvNavPillActive]} onPress={() => setActiveTab(tab.id)}>
                   <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={15} color={active ? '#fff' : '#94a3b8'} />
                   <Text style={[styles.tvNavText, active && styles.tvNavTextActive]}>{tab.label}</Text>
                 </TvFocusable>
@@ -1675,10 +1140,7 @@ export default function App() {
             {isSyncing ? <ActivityIndicator size="small" color="#38bdf8" /> : <Ionicons name="sync" size={14} color="#38bdf8" />}
             <Text style={styles.syncText}>Sync</Text>
           </TvFocusable>
-          <View style={styles.badge}>
-            <View style={styles.dot} />
-            <Text style={styles.badgeText}>{activeAddonsCount}</Text>
-          </View>
+          <View style={styles.badge}><View style={styles.dot} /><Text style={styles.badgeText}>{activeAddonsCount}</Text></View>
         </View>
       </View>
 
@@ -1686,9 +1148,7 @@ export default function App() {
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} removeClippedSubviews={!isTvMode}>
           {featured && (
             <TvFocusable style={[styles.hero, isTvMode && styles.tvHero]} onPress={() => openItemModal(featured)}>
-              {featured.backdrop && !heroFailed && !lowEndMode ? (
-                <CoilPosterImage uri={featured.backdrop} style={styles.fillImg} resizeMode="cover" onError={() => setHeroFailed(true)} />
-              ) : null}
+              {featured.backdrop && !heroFailed && !lowEndMode ? <CoilPosterImage uri={featured.backdrop} style={styles.fillImg} resizeMode="cover" onError={() => setHeroFailed(true)} /> : null}
               <View style={styles.heroScrim} />
               <View style={styles.heroContent}>
                 <View style={styles.heroPill}><Text style={styles.heroPillText}>DESTACADO • {featured.sourceName}</Text></View>
@@ -1704,54 +1164,24 @@ export default function App() {
               </View>
             </TvFocusable>
           )}
-
           {history.length > 0 && (
             <View style={styles.railSection}>
               <Text style={styles.railTitle}>Continuar viendo</Text>
-              <FlatList
-                horizontal
-                data={history}
-                keyExtractor={(h) => h.id}
-                showsHorizontalScrollIndicator={false}
-                removeClippedSubviews={!isTvMode}
-                renderItem={({ item: h }) => (
-                  <TvFocusable style={styles.historyCard} onPress={() => { const found = combinedCatalog.find((c) => c.id === h.id); if (found) openItemModal(found); }}>
-                    <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
-                      {h.poster && !lowEndMode ? <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" /> : null}
-                    </View>
-                    <Text style={styles.cardTitle} numberOfLines={1}>{h.title}</Text>
-                  </TvFocusable>
-                )}
-              />
+              <FlatList horizontal data={history} keyExtractor={(h) => h.id} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item: h }) => (
+                <TvFocusable style={styles.historyCard} onPress={() => { const found = combinedCatalog.find((c) => c.id === h.id); if (found) openItemModal(found); }}>
+                  <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>{h.poster && !lowEndMode ? <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" /> : null}</View>
+                  <Text style={styles.cardTitle} numberOfLines={1}>{h.title}</Text>
+                </TvFocusable>
+              )} />
             </View>
           )}
-
           <View style={styles.railSection}>
-            <Text style={styles.railTitle}>Estrenos ({moviesList.filter((i) => parseYearNumber(i) >= 2026).length})</Text>
-            <FlatList
-              horizontal
-              data={buildCategorySections(moviesList, lowEndMode)[0]?.data || []}
-              keyExtractor={(item) => `home-estrenos-${item.id}`}
-              showsHorizontalScrollIndicator={false}
-              removeClippedSubviews={!isTvMode}
-              renderItem={({ item }) => (
-                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} showEstrenoBadge inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
-              )}
-            />
+            <Text style={styles.railTitle}>Estrenos ({buildCategorySections(moviesList, lowEndMode)[0]?.data?.length || 0})</Text>
+            <FlatList horizontal data={buildCategorySections(moviesList, lowEndMode)[0]?.data || []} keyExtractor={(item) => `home-estrenos-${item.id}`} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item }) => <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} showEstrenoBadge inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />} />
           </View>
-
           <View style={styles.railSection}>
             <Text style={styles.railTitle}>Series ({seriesList.length})</Text>
-            <FlatList
-              horizontal
-              data={seriesList.slice(0, lowEndMode ? 16 : 60)}
-              keyExtractor={(item) => item.id}
-              showsHorizontalScrollIndicator={false}
-              removeClippedSubviews={!isTvMode}
-              renderItem={({ item }) => (
-                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
-              )}
-            />
+            <FlatList horizontal data={seriesList} keyExtractor={(item) => item.id} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item }) => <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />} />
           </View>
         </ScrollView>
       )}
@@ -1771,56 +1201,22 @@ export default function App() {
               ))}
             </ScrollView>
           </View>
-          {isSearchingRemote ? (
-            <ActivityIndicator color="#38bdf8" style={{ marginVertical: 16 }} />
-          ) : (
-            <FlatList key={`${gridKey}-search`} data={filteredCatalog} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
-          )}
+          {isSearchingRemote ? <ActivityIndicator color="#38bdf8" style={{ marginVertical: 16 }} /> : <FlatList key={`${gridKey}-search`} data={filteredCatalog} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />}
         </View>
       )}
 
-      {activeTab === 'peliculas' && (
-        <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes." />
-      )}
-
-      {activeTab === 'series' && (
-        <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes." />
-      )}
+      {activeTab === 'peliculas' && <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes." />}
+      {activeTab === 'series' && <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes." />}
 
       {activeTab === 'tv' && (
         <View style={styles.body}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
-            {LIVE_COUNTRY_FILTERS.map((f) => (
-              <TvFocusable
-                key={f.id}
-                style={[styles.chip, liveCountryFilter === f.id && styles.chipActive]}
-                onPress={() => setLiveCountryFilter(f.id)}
-              >
-                <Text style={[styles.chipText, liveCountryFilter === f.id && styles.chipTextActive]}>{f.label}</Text>
-              </TvFocusable>
-            ))}
+            {LIVE_COUNTRY_FILTERS.map((f) => <TvFocusable key={f.id} style={[styles.chip, liveCountryFilter === f.id && styles.chipActive]} onPress={() => setLiveCountryFilter(f.id)}><Text style={[styles.chipText, liveCountryFilter === f.id && styles.chipTextActive]}>{f.label}</Text></TvFocusable>)}
           </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
-            {LIVE_GENRE_FILTERS.map((g) => (
-              <TvFocusable
-                key={g.id}
-                style={[styles.chip, styles.premierChip, liveCategoryFilter === g.id && styles.chipActive]}
-                onPress={() => setLiveCategoryFilter(g.id)}
-              >
-                <Text style={[styles.chipText, styles.premierChipText, liveCategoryFilter === g.id && styles.chipTextActive]}>{g.label}</Text>
-              </TvFocusable>
-            ))}
+            {LIVE_GENRE_FILTERS.map((g) => <TvFocusable key={g.id} style={[styles.chip, styles.premierChip, liveCategoryFilter === g.id && styles.chipActive]} onPress={() => setLiveCategoryFilter(g.id)}><Text style={[styles.chipText, styles.premierChipText, liveCategoryFilter === g.id && styles.chipTextActive]}>{g.label}</Text></TvFocusable>)}
           </ScrollView>
-          <FlatList
-            key={`${gridKey}-tv-${liveCountryFilter}-${liveCategoryFilter}`}
-            data={filteredLiveList}
-            numColumns={numCols}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.bodyContent}
-            columnWrapperStyle={styles.listRow}
-            removeClippedSubviews={!isTvMode}
-            renderItem={renderGridItem}
-          />
+          <FlatList key={`${gridKey}-tv-${liveCountryFilter}-${liveCategoryFilter}`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
         </View>
       )}
 
@@ -1847,16 +1243,13 @@ export default function App() {
               <TvFocusable style={[styles.chip, isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('tv')}><Text style={[styles.chipText, isTvMode && styles.chipTextActive]}>Android TV</Text></TvFocusable>
             </View>
             <View style={[styles.addonCard, { marginTop: 12 }]}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.addonName}>Modo ahorro (Gama baja)</Text>
-                <Text style={styles.addonUrl}>Limita RAM, lotes de red y fondos pesados</Text>
-              </View>
+              <View style={{ flex: 1, paddingRight: 10 }}><Text style={styles.addonName}>Modo ahorro (Gama baja)</Text><Text style={styles.addonUrl}>Limita RAM, lotes de red y fondos pesados</Text></View>
               <Switch value={lowEndMode} onValueChange={toggleLowEndMode} trackColor={{ false: '#1e293b', true: '#0284c7' }} thumbColor="#fff" />
             </View>
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.18.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.20.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
@@ -1871,10 +1264,7 @@ export default function App() {
             <Text style={styles.panelTitle}>Estado de Addons ({addons.length})</Text>
             {addons.map((addon) => (
               <View key={addon.id} style={styles.addonCard}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.addonName}>{addon.name} • {addonStatusMap[addon.id] || 'Listo'}</Text>
-                  <Text style={styles.addonUrl} numberOfLines={1}>{addon.url}</Text>
-                </View>
+                <View style={{ flex: 1, paddingRight: 10 }}><Text style={styles.addonName}>{addon.name} • {addonStatusMap[addon.id] || 'Listo'}</Text><Text style={styles.addonUrl} numberOfLines={1}>{addon.url}</Text></View>
                 <Switch value={addon.enabled} onValueChange={() => toggleAddon(addon.id)} trackColor={{ false: '#1e293b', true: '#e11d48' }} thumbColor="#fff" />
                 <TouchableOpacity onPress={() => removeAddon(addon.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
               </View>
@@ -1884,13 +1274,7 @@ export default function App() {
             <Text style={styles.panelTitle}>Instalar Addon</Text>
             <TextInput style={styles.input} placeholder="https://... o stremio://.../manifest.json" placeholderTextColor="#64748b" value={addonUrl} onChangeText={setAddonUrl} autoCapitalize="none" autoCorrect={false} />
             <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Nombre opcional" placeholderTextColor="#64748b" value={addonName} onChangeText={setAddonName} />
-            <View style={styles.rowWrap}>
-              {ADDON_TYPES.map((t) => (
-                <TvFocusable key={t} style={[styles.chip, addonType === t && styles.chipActive]} onPress={() => setAddonType(t)}>
-                  <Text style={[styles.chipText, addonType === t && styles.chipTextActive]}>{t}</Text>
-                </TvFocusable>
-              ))}
-            </View>
+            <View style={styles.rowWrap}>{ADDON_TYPES.map((t) => <TvFocusable key={t} style={[styles.chip, addonType === t && styles.chipActive]} onPress={() => setAddonType(t)}><Text style={[styles.chipText, addonType === t && styles.chipTextActive]}>{t}</Text></TvFocusable>)}</View>
             {urlError ? <Text style={styles.errorText}>{urlError}</Text> : null}
             {urlSuccess ? <Text style={styles.okText}>{urlSuccess}</Text> : null}
             <TvFocusable style={styles.submitBtn} onPress={handleInstallAddon} disabled={isInstalling}><Text style={styles.submitBtnText}>{isInstalling ? 'Verificando...' : 'Instalar Addon'}</Text></TvFocusable>
@@ -1899,10 +1283,7 @@ export default function App() {
             <Text style={styles.panelTitle}>Listas M3U ({m3uPlaylists.length})</Text>
             {m3uPlaylists.map((pl) => (
               <View key={pl.id} style={styles.addonCard}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.addonName} numberOfLines={1}>{pl.name} • {m3uStatusMap[pl.id] || 'Listo'}</Text>
-                  <Text style={styles.addonUrl} numberOfLines={1}>{pl.url}</Text>
-                </View>
+                <View style={{ flex: 1, paddingRight: 10 }}><Text style={styles.addonName} numberOfLines={1}>{pl.name} • {m3uStatusMap[pl.id] || 'Listo'}</Text><Text style={styles.addonUrl} numberOfLines={1}>{pl.url}</Text></View>
                 <Switch value={pl.enabled} onValueChange={() => toggleM3u(pl.id)} />
                 <TouchableOpacity onPress={() => removeM3u(pl.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
               </View>
@@ -1939,53 +1320,22 @@ export default function App() {
         </View>
       )}
 
-      <Modal
-        visible={!!selectedItem && !playerStream}
-        animationType={lowEndMode ? 'none' : 'slide'}
-        transparent
-        onRequestClose={() => {
-          modalTokenRef.current += 1;
-          setSelectedItem(null);
-        }}
-      >
+      <Modal visible={!!selectedItem && !playerStream} animationType={lowEndMode ? 'none' : 'slide'} transparent onRequestClose={() => { modalTokenRef.current += 1; setSelectedItem(null); }}>
         <View style={styles.modalBg}>
           <View style={styles.sheet}>
             {selectedItem && (
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 14 }}>
                 {!lowEndMode && (movieMeta?.backdrop || selectedItem.backdrop) ? (
-                  <View style={styles.sheetBackdropWrap}>
-                    <CoilPosterImage
-                      uri={movieMeta?.backdrop || selectedItem.backdrop}
-                      style={styles.fillImg}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.sheetBackdropScrim} />
-                  </View>
+                  <View style={styles.sheetBackdropWrap}><CoilPosterImage uri={movieMeta?.backdrop || selectedItem.backdrop} style={styles.fillImg} resizeMode="cover" /><View style={styles.sheetBackdropScrim} /></View>
                 ) : null}
-
                 <View style={styles.detailTopRow}>
-                  {selectedItem.poster ? (
-                    <View style={styles.detailMiniPoster}>
-                      <CoilPosterImage uri={selectedItem.poster} style={styles.fillImg} resizeMode="cover" />
-                    </View>
-                  ) : null}
+                  {selectedItem.poster ? <View style={styles.detailMiniPoster}><CoilPosterImage uri={selectedItem.poster} style={styles.fillImg} resizeMode="cover" /></View> : null}
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={styles.sheetTitle} numberOfLines={2}>{selectedItem.title}</Text>
-                    <Text style={styles.cardMeta}>
-                      {selectedItem.year} • {selectedKind === 'series' ? `${seriesSeasons.length} Seasons` : movieMeta?.runtime || selectedItem.duration} • ★ {selectedItem.rating}
-                    </Text>
-                    <Text style={styles.detailGenresLine} numberOfLines={1}>
-                      {activeMovieGenres.join(' • ')}
-                    </Text>
+                    <Text style={styles.cardMeta}>{selectedItem.year} • {selectedKind === 'series' ? `${seriesSeasons.length} Seasons` : movieMeta?.runtime || selectedItem.duration} • ★ {selectedItem.rating}</Text>
+                    <Text style={styles.detailGenresLine} numberOfLines={1}>{activeMovieGenres.join(' • ')}</Text>
                   </View>
-                  <TvFocusable
-                    onPress={() => {
-                      modalTokenRef.current += 1;
-                      setSelectedItem(null);
-                    }}
-                  >
-                    <Ionicons name="close" size={24} color="#94a3b8" />
-                  </TvFocusable>
+                  <TvFocusable onPress={() => { modalTokenRef.current += 1; setSelectedItem(null); }}><Ionicons name="close" size={24} color="#94a3b8" /></TvFocusable>
                 </View>
 
                 <View style={styles.heroBtnRow}>
@@ -1994,21 +1344,12 @@ export default function App() {
                     style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
                     onPress={() => {
                       const firstPlayable = resolvedStreams.find((st) => st?.url || st?.magnetUrl);
-                      if (firstPlayable) {
-                        startPlayback(selectedItem, firstPlayable);
-                      } else {
-                        loadStreamsForItem(selectedItem, season, episode, modalTokenRef.current);
-                      }
+                      if (firstPlayable) startPlayback(selectedItem, firstPlayable);
+                      else loadStreamsForItem(selectedItem, season, episode, modalTokenRef.current);
                     }}
                   >
                     <Ionicons name="play" size={16} color="#fff" />
-                    <Text style={styles.primaryCtaText}>
-                      {selectedKind === 'series'
-                        ? `Play Episodes (S${season}:E${episode})`
-                        : selectedKind === 'movie'
-                        ? 'Play Movie'
-                        : 'Ver en Vivo'}
-                    </Text>
+                    <Text style={styles.primaryCtaText}>{selectedKind === 'series' ? `Play Episodes (S${season}:E${episode})` : selectedKind === 'movie' ? 'Play Movie' : 'Ver en Vivo'}</Text>
                   </TvFocusable>
                   <TvFocusable style={[styles.secondaryCta, { paddingVertical: 12 }]} onPress={() => toggleLibrary(selectedItem.id)}>
                     <Ionicons name={libraryIds.includes(selectedItem.id) ? 'heart' : 'heart-outline'} size={16} color="#fff" />
@@ -2018,60 +1359,23 @@ export default function App() {
 
                 {selectedKind === 'movie' && (
                   <View style={{ marginTop: 12 }}>
-                    <Text style={styles.detailPlot} numberOfLines={expandedPlot ? undefined : 3}>
-                      {movieMeta?.description || selectedItem.description}
-                    </Text>
-                    {(movieMeta?.description || selectedItem.description || '').length > 120 ? (
-                      <TvFocusable onPress={() => setExpandedPlot((prev) => !prev)}>
-                        <Text style={styles.readMoreText}>{expandedPlot ? 'Show less' : 'Read more'}</Text>
-                      </TvFocusable>
-                    ) : null}
-
+                    <Text style={styles.detailPlot} numberOfLines={expandedPlot ? undefined : 3}>{movieMeta?.description || selectedItem.description}</Text>
+                    {(movieMeta?.description || selectedItem.description || '').length > 120 ? <TvFocusable onPress={() => setExpandedPlot((prev) => !prev)}><Text style={styles.readMoreText}>{expandedPlot ? 'Show less' : 'Read more'}</Text></TvFocusable> : null}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
-                      {activeMovieGenres.map((g) => (
-                        <View key={`genre-${g}`} style={styles.genrePill}>
-                          <Text style={styles.genrePillText}>{g}</Text>
-                        </View>
-                      ))}
+                      {activeMovieGenres.map((g) => <View key={`genre-${g}`} style={styles.genrePill}><Text style={styles.genrePillText}>{g}</Text></View>)}
                     </ScrollView>
-
                     {activeCast.length > 0 && (
                       <View style={{ marginTop: 14 }}>
                         <Text style={styles.detailSectionTitle}>Cast</Text>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                          {activeCast.map((actor) => (
-                            <View key={actor.id} style={styles.castCard}>
-                              <View style={[styles.castAvatar, { backgroundColor: actor.color }]}>
-                                <Text style={styles.castInitials}>{actor.initials}</Text>
-                              </View>
-                              <Text style={styles.castName} numberOfLines={2}>{actor.name}</Text>
-                            </View>
-                          ))}
+                          {activeCast.map((actor) => <View key={actor.id} style={styles.castCard}><View style={[styles.castAvatar, { backgroundColor: actor.color }]}><Text style={styles.castInitials}>{actor.initials}</Text></View><Text style={styles.castName} numberOfLines={2}>{actor.name}</Text></View>)}
                         </ScrollView>
                       </View>
                     )}
-
                     {similarMovies.length > 0 && (
                       <View style={{ marginTop: 14 }}>
                         <Text style={styles.detailSectionTitle}>Similar Content</Text>
-                        <FlatList
-                          horizontal
-                          data={similarMovies}
-                          keyExtractor={(sim) => `sim-${sim.id}`}
-                          showsHorizontalScrollIndicator={false}
-                          removeClippedSubviews={!isTvMode}
-                          renderItem={({ item: sim }) => (
-                            <PosterCard
-                              item={sim}
-                              compact
-                              isTvMode={isTvMode}
-                              lowEndMode={lowEndMode}
-                              inLib={libraryIds.includes(sim.id)}
-                              onPress={openItemModal}
-                              onToggleLib={toggleLibrary}
-                            />
-                          )}
-                        />
+                        <FlatList horizontal data={similarMovies} keyExtractor={(sim) => `sim-${sim.id}`} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item: sim }) => <PosterCard item={sim} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(sim.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />} />
                       </View>
                     )}
                   </View>
@@ -2082,76 +1386,31 @@ export default function App() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                       {seriesSeasons.map((sNum) => {
                         const active = sNum === season;
-                        return (
-                          <TvFocusable
-                            key={`season-${sNum}`}
-                            style={[styles.seasonChip, active && styles.seasonChipActive]}
-                            onPress={() => {
-                              setSeason(sNum);
-                              const firstEp = episodesBySeason[sNum]?.[0]?.episode || 1;
-                              setEpisode(firstEp);
-                              loadStreamsForItem(selectedItem, sNum, firstEp, modalTokenRef.current);
-                            }}
-                          >
-                            <Text style={[styles.seasonChipText, active && styles.seasonChipTextActive]}>Season {sNum}</Text>
-                          </TvFocusable>
-                        );
+                        return <TvFocusable key={`season-${sNum}`} style={[styles.seasonChip, active && styles.seasonChipActive]} onPress={() => { setSeason(sNum); const firstEp = episodesBySeason[sNum]?.[0]?.episode || 1; setEpisode(firstEp); loadStreamsForItem(selectedItem, sNum, firstEp, modalTokenRef.current); }}><Text style={[styles.seasonChipText, active && styles.seasonChipTextActive]}>Season {sNum}</Text></TvFocusable>;
                       })}
                     </ScrollView>
-
-                    {isLoadingMeta ? (
-                      <ActivityIndicator color="#38bdf8" style={{ marginVertical: 10 }} />
-                    ) : (
-                      <FlatList
-                        horizontal
-                        data={currentSeasonEpisodes}
-                        keyExtractor={(ep) => String(ep.id)}
-                        showsHorizontalScrollIndicator={false}
-                        removeClippedSubviews={!isTvMode}
-                        renderItem={({ item: ep }) => {
-                          const selected = ep.episode === episode;
-                          return (
-                            <TvFocusable
-                              style={[styles.epCard, selected && styles.epCardActive]}
-                              onPress={() => {
-                                setEpisode(ep.episode);
-                                loadStreamsForItem(selectedItem, season, ep.episode, modalTokenRef.current);
-                              }}
-                            >
-                              <View style={styles.epThumb}>
-                                {ep.thumbnail && !lowEndMode ? (
-                                  <CoilPosterImage uri={ep.thumbnail} style={styles.fillImg} resizeMode="cover" />
-                                ) : (
-                                  <View style={styles.posterPlaceholder}><Ionicons name="film-outline" size={20} color="#94a3b8" /></View>
-                                )}
-                              </View>
-                              <View style={styles.epMetaRow}>
-                                <Text style={styles.epCode}>EP {ep.episode}</Text>
-                                <Text style={styles.epDate}>{ep.released || ''}</Text>
-                              </View>
-                              <Text style={styles.streamTitle} numberOfLines={1}>{ep.title}</Text>
-                              <Text style={styles.cardMeta} numberOfLines={2}>{ep.overview}</Text>
-                            </TvFocusable>
-                          );
-                        }}
-                      />
+                    {isLoadingMeta ? <ActivityIndicator color="#38bdf8" style={{ marginVertical: 10 }} /> : (
+                      <FlatList horizontal data={currentSeasonEpisodes} keyExtractor={(ep) => String(ep.id)} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item: ep }) => {
+                        const selected = ep.episode === episode;
+                        return (
+                          <TvFocusable style={[styles.epCard, selected && styles.epCardActive]} onPress={() => { setEpisode(ep.episode); loadStreamsForItem(selectedItem, season, ep.episode, modalTokenRef.current); }}>
+                            <View style={styles.epThumb}>{ep.thumbnail && !lowEndMode ? <CoilPosterImage uri={ep.thumbnail} style={styles.fillImg} resizeMode="cover" /> : <View style={styles.posterPlaceholder}><Ionicons name="film-outline" size={20} color="#94a3b8" /></View>}</View>
+                            <View style={styles.epMetaRow}><Text style={styles.epCode}>EP {ep.episode}</Text><Text style={styles.epDate}>{ep.released || ''}</Text></View>
+                            <Text style={styles.streamTitle} numberOfLines={1}>{ep.title}</Text>
+                            <Text style={styles.cardMeta} numberOfLines={2}>{ep.overview}</Text>
+                          </TvFocusable>
+                        );
+                      }} />
                     )}
                   </View>
                 )}
 
-                {isLoadingStreams ? (
-                  <ActivityIndicator color="#f43f5e" style={{ marginVertical: 12 }} />
-                ) : resolvedStreams.length === 0 ? (
-                  <Text style={styles.emptyText}>{streamStatusNote || 'Sin streams.'}</Text>
-                ) : (
+                {isLoadingStreams ? <ActivityIndicator color="#f43f5e" style={{ marginVertical: 12 }} /> : resolvedStreams.length === 0 ? <Text style={styles.emptyText}>{streamStatusNote || 'Sin streams.'}</Text> : (
                   <View style={{ marginTop: 12 }}>
                     <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
                     {resolvedStreams.map((s) => (
                       <View key={s.id} style={styles.streamRow}>
-                        <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s)}>
-                          <Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text>
-                          <Text style={styles.cardMeta}>{s.size} • {s.speed}</Text>
-                        </TvFocusable>
+                        <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s)}><Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text><Text style={styles.cardMeta}>{s.size} • {s.speed}</Text></TvFocusable>
                         <TvFocusable onPress={() => openStreamUrl(s)} style={styles.extIcon}><Ionicons name="open-outline" size={18} color="#38bdf8" /></TvFocusable>
                       </View>
                     ))}
@@ -2163,32 +1422,22 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal
-        visible={!!playerStream}
-        animationType="none"
-        transparent={false}
-        supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}
-        onRequestClose={() => {
-          setPlayerStream(null);
-          setPlayerItemSnapshot(null);
-        }}
-      >
+      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}>
         {playerStream ? (
-          <KenjiVideoPlayer
-            stream={playerStream}
-            title={playerItemSnapshot?.title || 'Reproductor'}
-            addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
-            episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
-            bridgeUrl={bridgeUrl}
-            subtitles={resolvedSubtitles}
-            onClose={() => {
-              setPlayerStream(null);
-              setPlayerItemSnapshot(null);
-            }}
-            onExternalOpen={openStreamUrl}
-            onCopyMagnet={copyMagnetUrl}
-            onProgress={(val) => recordHistory(playerItemSnapshot, playerStream, val)}
-          />
+          <PlayerErrorBoundary onExternalOpen={() => openStreamUrl(playerStream)} onClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}>
+            <KenjiVideoPlayer
+              stream={playerStream}
+              title={playerItemSnapshot?.title || 'Reproductor'}
+              addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
+              episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
+              bridgeUrl={bridgeUrl}
+              subtitles={resolvedSubtitles}
+              onClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}
+              onExternalOpen={openStreamUrl}
+              onCopyMagnet={copyMagnetUrl}
+              onProgress={(val) => recordHistory(playerItemSnapshot, playerStream, val)}
+            />
+          </PlayerErrorBoundary>
         ) : null}
       </Modal>
     </SafeAreaView>
@@ -2312,6 +1561,8 @@ const styles = StyleSheet.create({
   streamRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#05060b', borderRadius: 10, padding: 12, marginBottom: 8 },
   streamTitle: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
   extIcon: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  playerFallbackWrap: { flex: 1, backgroundColor: '#05060b', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  playerFallbackTitle: { color: '#f8fafc', fontSize: 16, fontWeight: '700', marginTop: 12, textAlign: 'center' },
   onboardingWrap: { flex: 1, backgroundColor: '#05060b', alignItems: 'center', justifyContent: 'center', padding: 24 },
   onboardingTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 18, textAlign: 'center' },
   onboardingSub: { color: '#94a3b8', fontSize: 13, marginTop: 8, marginBottom: 24, textAlign: 'center', maxWidth: 460 },
@@ -2320,11 +1571,5 @@ const styles = StyleSheet.create({
   modeCardTv: { borderColor: '#0284c7' },
   modeTitle: { color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 12 },
   modeDesc: { color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 6 },
-  tvFocusedBase: {
-    borderColor: '#38bdf8',
-    borderWidth: 2.5,
-    backgroundColor: '#132038',
-    transform: [{ scale: 1.03 }],
-    zIndex: 10,
-  },
+  tvFocusedBase: { borderColor: '#38bdf8', borderWidth: 2.5, backgroundColor: '#132038', transform: [{ scale: 1.03 }], zIndex: 10 },
 });
