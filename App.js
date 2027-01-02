@@ -47,6 +47,7 @@ import {
 const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
+const STREAM_FILTERS = ['Todos', 'HTTP', 'Bridge', 'HD/4K', 'P2P'];
 const AVATAR_COLORS = ['#e11d48', '#0284c7', '#7c3aed', '#0d9488', '#d97706'];
 
 const LIVE_COUNTRY_FILTERS = [
@@ -143,22 +144,48 @@ const INITIAL_CATALOG = [
   },
 ];
 
+function canTryInternalPlayer(stream, bridgeUrl) {
+  const rawUrl = String(stream?.url || '').trim();
+  if (/^https?:\/\//i.test(rawUrl)) return true;
+  const infoHash = extractInfoHash(stream);
+  return Boolean(bridgeUrl && /^https?:\/\//i.test(String(bridgeUrl).trim()) && infoHash);
+}
+
 class PlayerErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMsg: '' };
   }
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMsg: error?.message || 'Fallo al montar el reproductor interno',
+    };
   }
-  componentDidCatch() {}
+  componentDidCatch(error) {
+    if (this.props.onErrorCaptured) {
+      this.props.onErrorCaptured(error?.message || 'Error en reproductor');
+    }
+  }
   render() {
     if (this.state.hasError) {
       return (
         <View style={styles.playerFallbackWrap}>
           <Ionicons name="warning-outline" size={42} color="#f43f5e" />
           <Text style={styles.playerFallbackTitle}>El reproductor interno no pudo abrir este enlace</Text>
+          {this.state.errorMsg ? (
+            <Text style={styles.cardMeta} numberOfLines={2}>
+              {this.state.errorMsg}
+            </Text>
+          ) : null}
           <View style={styles.rowWrap}>
+            <TouchableOpacity
+              style={styles.secondaryCta}
+              onPress={() => this.setState({ hasError: false, errorMsg: '' })}
+            >
+              <Ionicons name="refresh" size={16} color="#fff" />
+              <Text style={styles.secondaryCtaText}>Reintentar</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.primaryCta} onPress={this.props.onExternalOpen}>
               <Ionicons name="open-outline" size={16} color="#fff" />
               <Text style={styles.primaryCtaText}>Abrir en app externa</Text>
@@ -568,6 +595,9 @@ export default function App() {
   const [selectedType, setSelectedType] = useState('Todos');
   const [liveCountryFilter, setLiveCountryFilter] = useState('Todos');
   const [liveCategoryFilter, setLiveCategoryFilter] = useState('Todos');
+  const [favoriteLiveOnly, setFavoriteLiveOnly] = useState(false);
+  const [streamFilter, setStreamFilter] = useState('Todos');
+  const [deadStreamIds, setDeadStreamIds] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [manualMagnet, setManualMagnet] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
@@ -872,6 +902,7 @@ export default function App() {
       if (token !== modalTokenRef.current || !mountedRef.current) return;
       const combined = deduplicateAndSortStreams([...baseStreams, ...fetched]);
       setResolvedStreams(combined);
+      setStreamFilter('Todos');
       if (combined.length === 0) {
         setStreamStatusNote(streamAddons.length === 0 ? 'No hay addons activos en Ajustes.' : `Se consultaron ${streamAddons.length} addon(s) sin resultados para ${item.rawId}.`);
       }
@@ -891,6 +922,7 @@ export default function App() {
       setExpandedPlot(false);
       setMovieMeta(null);
       setResolvedStreams([]);
+      setStreamFilter('Todos');
       const kind = getItemKind(item);
       setSeason(1);
       setEpisode(1);
@@ -934,8 +966,7 @@ export default function App() {
         showToast('Este enlace no tiene URL reproducible');
         return;
       }
-      const targetUrl = String(stream.url || stream.magnetUrl || '');
-      if (targetUrl.startsWith('magnet:') && !stream.isBridge && !stream.isDirectHttp) {
+      if (!canTryInternalPlayer(stream, bridgeUrl)) {
         showToast('Abriendo magnet en app externa...');
         openStreamUrl(stream);
         return;
@@ -970,7 +1001,7 @@ export default function App() {
         });
       }
     },
-    [selectedItem, resolvedStreams, lowEndMode, showToast, openStreamUrl]
+    [selectedItem, resolvedStreams, bridgeUrl, lowEndMode, showToast, openStreamUrl]
   );
 
   const currentSeasonEpisodes = useMemo(() => episodesBySeason[season] || buildFallbackEpisodes(season), [episodesBySeason, season]);
@@ -1004,10 +1035,27 @@ export default function App() {
     return (sameGenre.length > 0 ? sameGenre : moviesList.filter((m) => m.id !== selectedItem.id)).slice(0, lowEndMode ? 6 : 20);
   }, [selectedItem, moviesList, lowEndMode]);
 
-  const filteredLiveList = useMemo(
-    () => liveList.filter((c) => (liveCountryFilter === 'Todos' || c.country === liveCountryFilter) && (liveCategoryFilter === 'Todos' || c.category === liveCategoryFilter)),
-    [liveList, liveCountryFilter, liveCategoryFilter]
-  );
+  const filteredLiveList = useMemo(() => {
+    const base = liveList.filter(
+      (c) =>
+        (liveCountryFilter === 'Todos' || c.country === liveCountryFilter) &&
+        (liveCategoryFilter === 'Todos' || c.category === liveCategoryFilter) &&
+        (!favoriteLiveOnly || libraryIds.includes(c.id))
+    );
+    return [...base].sort((a, b) => Number(libraryIds.includes(b.id)) - Number(libraryIds.includes(a.id)));
+  }, [liveList, liveCountryFilter, liveCategoryFilter, favoriteLiveOnly, libraryIds]);
+
+  const filteredStreams = useMemo(() => {
+    if (streamFilter === 'Todos') return resolvedStreams;
+    return resolvedStreams.filter((s) => {
+      const blob = `${s.label || ''} ${s.size || ''}`.toLowerCase();
+      if (streamFilter === 'HTTP') return Boolean(s.isDirectHttp);
+      if (streamFilter === 'Bridge') return Boolean(s.isBridge);
+      if (streamFilter === 'HD/4K') return /4k|2160|1080|hdr/.test(blob);
+      if (streamFilter === 'P2P') return Boolean(s.isP2P);
+      return true;
+    });
+  }, [resolvedStreams, streamFilter]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1037,7 +1085,7 @@ export default function App() {
 
   const resetAddons = () => { setAddons(INITIAL_ADDONS); setM3uPlaylists(DEFAULT_M3U_PLAYLISTS); showToast('Addons y M3U restaurados'); };
   const clearCache = async () => {
-    setRemoteCatalog([]); setM3uChannels([]); setHistory([]); setLastSyncAt(0);
+    setRemoteCatalog([]); setM3uChannels([]); setHistory([]); setDeadStreamIds([]); setLastSyncAt(0);
     await Promise.all([AsyncStorage.removeItem(STORAGE_KEYS.remoteCatalogV22), AsyncStorage.removeItem(STORAGE_KEYS.historyV22), AsyncStorage.removeItem(STORAGE_KEYS.lastSync)]).catch(() => {});
     showToast('Cache limpiada');
   };
@@ -1051,6 +1099,22 @@ export default function App() {
     } catch {}
     showToast('JSON generado y copiado');
   }, [addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode, showToast]);
+
+  const handleCopyDiagnostics = useCallback(() => {
+    const summary = [
+      'KenjiTV 1.23.0',
+      `Modo: ${isTvMode ? 'TV' : 'Celular'} | Ahorro: ${lowEndMode ? 'ON' : 'OFF'}`,
+      `Addons activos: ${activeAddonsCount}/${addons.length} | M3U: ${m3uPlaylists.filter((m) => m.enabled).length}/${m3uPlaylists.length}`,
+      `Catálogo: ${moviesList.length} pelis, ${seriesList.length} series, ${liveList.length} TV`,
+      `Streams caídos sesión: ${deadStreamIds.length}`,
+    ].join('\n');
+    setBackupText(summary);
+    try {
+      const rnClipboard = require('react-native').Clipboard;
+      if (rnClipboard?.setString) rnClipboard.setString(summary);
+    } catch {}
+    showToast('Diagnóstico copiado');
+  }, [isTvMode, lowEndMode, activeAddonsCount, addons.length, m3uPlaylists, moviesList.length, seriesList.length, liveList.length, deadStreamIds.length, showToast]);
 
   const handleImportBackup = useCallback(() => {
     try {
@@ -1103,6 +1167,8 @@ export default function App() {
     const nextProgress = metaObj ? Number(metaObj.progress) || 0.25 : Number(progressOrMeta) || 0.25;
     const positionSec = metaObj ? Number(metaObj.positionSec) || 0 : 0;
     setHistory((prev) => {
+      const rest = prev.filter((h) => h.id !== item.id);
+      if (nextProgress >= 0.93) return rest.slice(0, lowEndMode ? 4 : 10);
       const existing = prev.find((h) => h.id === item.id);
       return [
         {
@@ -1114,7 +1180,7 @@ export default function App() {
           progress: nextProgress,
           positionSec: positionSec || existing?.positionSec || 0,
         },
-        ...prev.filter((h) => h.id !== item.id),
+        ...rest,
       ].slice(0, lowEndMode ? 4 : 10);
     });
   };
@@ -1214,6 +1280,22 @@ export default function App() {
   const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
   const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
   const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
+
+  const nextEpisodeInfo = useMemo(() => {
+    if (playerKind !== 'series') return null;
+    const list = episodesBySeason[season] || [];
+    const idx = list.findIndex((ep) => ep.episode === episode);
+    if (idx >= 0 && idx + 1 < list.length) {
+      return { season, episode: list[idx + 1].episode };
+    }
+    const sIdx = seriesSeasons.indexOf(season);
+    if (sIdx >= 0 && sIdx + 1 < seriesSeasons.length) {
+      const nextS = seriesSeasons[sIdx + 1];
+      const firstEp = episodesBySeason[nextS]?.[0]?.episode || 1;
+      return { season: nextS, episode: firstEp };
+    }
+    return null;
+  }, [playerKind, episodesBySeason, season, episode, seriesSeasons]);
 
   const closePlayer = () => {
     setPlayerStream(null);
@@ -1319,12 +1401,15 @@ export default function App() {
       {activeTab === 'tv' && (
         <View style={styles.body}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
+            <TvFocusable style={[styles.chip, favoriteLiveOnly && styles.chipActive]} onPress={() => setFavoriteLiveOnly((v) => !v)}>
+              <Text style={[styles.chipText, favoriteLiveOnly && styles.chipTextActive]}>Favoritos</Text>
+            </TvFocusable>
             {LIVE_COUNTRY_FILTERS.map((f) => <TvFocusable key={f.id} style={[styles.chip, liveCountryFilter === f.id && styles.chipActive]} onPress={() => setLiveCountryFilter(f.id)}><Text style={[styles.chipText, liveCountryFilter === f.id && styles.chipTextActive]}>{f.label}</Text></TvFocusable>)}
           </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
             {LIVE_GENRE_FILTERS.map((g) => <TvFocusable key={g.id} style={[styles.chip, styles.premierChip, liveCategoryFilter === g.id && styles.chipActive]} onPress={() => setLiveCategoryFilter(g.id)}><Text style={[styles.chipText, styles.premierChipText, liveCategoryFilter === g.id && styles.chipTextActive]}>{g.label}</Text></TvFocusable>)}
           </ScrollView>
-          <FlatList key={`${gridKey}-tv-${liveCountryFilter}-${liveCategoryFilter}`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
+          <FlatList key={`${gridKey}-tv-${liveCountryFilter}-${liveCategoryFilter}-${favoriteLiveOnly ? 'fav' : 'all'}`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
         </View>
       )}
 
@@ -1357,7 +1442,7 @@ export default function App() {
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.22.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.23.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
@@ -1369,6 +1454,7 @@ export default function App() {
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={handleExportBackup}><Ionicons name="download-outline" size={14} color="#4ade80" /><Text style={styles.actionChipText}>Exportar JSON</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={handleImportBackup}><Ionicons name="cloud-upload-outline" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Importar JSON</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={handleCopyDiagnostics}><Ionicons name="clipboard-outline" size={14} color="#a78bfa" /><Text style={styles.actionChipText}>Copiar diagnóstico</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={handleProbeHealth} disabled={isProbingHealth}>
                 {isProbingHealth ? <ActivityIndicator size="small" color="#fbbf24" /> : <Ionicons name="pulse-outline" size={14} color="#fbbf24" />}
                 <Text style={styles.actionChipText}>Probar salud</Text>
@@ -1472,7 +1558,7 @@ export default function App() {
                     hasTVPreferredFocus={isTvMode}
                     style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
                     onPress={() => {
-                      const firstPlayable = resolvedStreams.find((st) => st?.url || st?.magnetUrl);
+                      const firstPlayable = filteredStreams.find((st) => st?.url || st?.magnetUrl) || resolvedStreams.find((st) => st?.url || st?.magnetUrl);
                       if (firstPlayable) startPlayback(selectedItem, firstPlayable, resolvedStreams);
                       else loadStreamsForItem(selectedItem, season, episode, modalTokenRef.current);
                     }}
@@ -1536,8 +1622,15 @@ export default function App() {
 
                 {isLoadingStreams ? <ActivityIndicator color="#f43f5e" style={{ marginVertical: 12 }} /> : resolvedStreams.length === 0 ? <Text style={styles.emptyText}>{streamStatusNote || 'Sin streams.'}</Text> : (
                   <View style={{ marginTop: 12 }}>
-                    <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
-                    {resolvedStreams.map((s) => (
+                    <Text style={styles.detailSectionTitle}>Streams disponibles ({filteredStreams.length}/{resolvedStreams.length})</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+                      {STREAM_FILTERS.map((f) => (
+                        <TvFocusable key={f} style={[styles.chip, streamFilter === f && styles.chipActive]} onPress={() => setStreamFilter(f)}>
+                          <Text style={[styles.chipText, streamFilter === f && styles.chipTextActive]}>{f}</Text>
+                        </TvFocusable>
+                      ))}
+                    </ScrollView>
+                    {filteredStreams.map((s) => (
                       <View key={s.id} style={styles.streamRow}>
                         <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s, resolvedStreams)}><Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text><Text style={styles.cardMeta}>{s.size} • {s.speed}</Text></TvFocusable>
                         <TvFocusable onPress={() => openStreamUrl(s)} style={styles.extIcon}><Ionicons name="open-outline" size={18} color="#38bdf8" /></TvFocusable>
@@ -1553,17 +1646,32 @@ export default function App() {
 
       <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={closePlayer}>
         {playerStream ? (
-          <PlayerErrorBoundary onExternalOpen={() => openStreamUrl(playerStream)} onClose={closePlayer}>
+          <PlayerErrorBoundary
+            key={playerStream?.id || playerStream?.url}
+            onExternalOpen={() => openStreamUrl(playerStream)}
+            onClose={closePlayer}
+          >
             <KenjiVideoPlayer
               stream={playerStream}
               streamQueue={playerQueue}
+              deadStreamIds={deadStreamIds}
               title={playerItemSnapshot?.title || 'Reproductor'}
               addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
               episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
+              hasNextEpisode={Boolean(nextEpisodeInfo)}
               bridgeUrl={bridgeUrl}
               subtitles={resolvedSubtitles}
               initialPositionSec={history.find((h) => h.id === playerItemSnapshot?.id)?.positionSec || 0}
               autoFailoverEnabled={!lowEndMode}
+              onMarkStreamDead={(key) => setDeadStreamIds((prev) => (prev.includes(key) ? prev : [...prev, key]))}
+              onNextEpisode={() => {
+                if (!nextEpisodeInfo || !playerItemSnapshot) return;
+                setSeason(nextEpisodeInfo.season);
+                setEpisode(nextEpisodeInfo.episode);
+                const nextItem = combinedCatalog.find((c) => c.id === playerItemSnapshot.id) || playerItemSnapshot;
+                closePlayer();
+                openItemModal(nextItem);
+              }}
               onSwitchStream={(nextStream) => setPlayerStream(nextStream)}
               onClose={closePlayer}
               onExternalOpen={openStreamUrl}
