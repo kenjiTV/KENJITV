@@ -3,8 +3,7 @@
     "name": "KenjiTV",
     "slug": "kenjitv",
     "owner": "kenjiih724s-team",
-    "version": "1.13.0",
-    "sdkVersion": "52.0.0",
+    "version": "1.23.0",
     "orientation": "default",
     "icon": "./icon.png",
     "userInterfaceStyle": "dark",
@@ -12,6 +11,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#05060b"
     },
+    "plugins": [
+      "./plugins/kenji-media3-coil/withKenjiMedia3Coil.js"
+    ],
     "android": {
       "package": "com.kenjitv.app",
       "adaptiveIcon": {
