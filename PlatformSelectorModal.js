@@ -18,7 +18,7 @@ export default function PlatformSelectorModal({ visible, onSelectPlatform }) {
   return (
     <Modal visible={visible} animationType="fade" transparent={false}>
       <View style={styles.container}>
-        <KenjiLogo size={68} />
+        <KenjiLogo size={72} />
         <Text style={styles.title}>KenjiTV</Text>
         <Text style={styles.subtitle}>
           Selecciona en qué dispositivo vas a usar la aplicación
