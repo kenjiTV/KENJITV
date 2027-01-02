@@ -11,12 +11,22 @@ import {
   TextInput,
   Alert,
   Linking,
+  ActivityIndicator,
 } from 'react-native';
 import KenjiLogo from './KenjiLogo';
 import LiveTvSection from './LiveTvSection';
 import TvFocusable from './TvFocusable';
 import PlatformSelectorModal from './PlatformSelectorModal';
 import { getSavedPlatform, savePlatform } from './platformStorage';
+import {
+  DEFAULT_ADDONS,
+  loadSavedAddons,
+  saveAddonsList,
+  dedupeAndMergeAddons,
+  normalizeAddonUrl,
+  inferAddonName,
+  fetchAddonManifest,
+} from './addonsConfig';
 
 const THEME = {
   bg: '#05060b',
@@ -115,9 +125,9 @@ const INITIAL_CATALOG = [
 ];
 
 export default function App() {
-  const [platform, setPlatform] = useState(null); // 'mobile' | 'tv' | null
+  const [platform, setPlatform] = useState(null);
   const [showPlatformModal, setShowPlatformModal] = useState(false);
-  const [activeTab, setActiveTab] = useState('live'); // 'movies' | 'series' | 'live'
+  const [activeTab, setActiveTab] = useState('live');
   const [lowEndMode, setLowEndMode] = useState(true);
   const [query, setQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('Todos');
@@ -125,19 +135,21 @@ export default function App() {
   const [selectedSeason, setSelectedSeason] = useState(1);
   const [playerModal, setPlayerModal] = useState(null);
   const [addonUrl, setAddonUrl] = useState('');
-  const [addons, setAddons] = useState([
-    'https://v3-cinemeta.strem.io/manifest.json',
-  ]);
+  const [addons, setAddons] = useState(DEFAULT_ADDONS);
+  const [addonStatus, setAddonStatus] = useState({});
+  const [checkingAddons, setCheckingAddons] = useState(false);
   const [addonModalVisible, setAddonModalVisible] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const saved = await getSavedPlatform();
-      if (saved) {
-        setPlatform(saved);
+      const savedPlatform = await getSavedPlatform();
+      if (savedPlatform) {
+        setPlatform(savedPlatform);
       } else {
         setShowPlatformModal(true);
       }
+      const savedAddons = await loadSavedAddons();
+      setAddons(savedAddons);
     })();
   }, []);
 
@@ -148,6 +160,10 @@ export default function App() {
   };
 
   const isTvMode = platform === 'tv';
+  const activeAddonsCount = useMemo(
+    () => addons.filter((a) => a.enabled !== false).length,
+    [addons]
+  );
 
   const genres = useMemo(() => {
     const set = new Set(['Todos']);
@@ -181,15 +197,47 @@ export default function App() {
     setPlayerModal({ title, subtitle, url });
   }, []);
 
-  const handleAddAddon = () => {
-    const clean = addonUrl.trim();
+  const handleAddAddon = async () => {
+    const clean = normalizeAddonUrl(addonUrl);
     if (!clean.startsWith('http')) {
-      Alert.alert('URL inválida', 'Ingresa un enlace válido de addon o manifiesto.');
+      Alert.alert('URL inválida', 'Ingresa un enlace válido de manifest.json.');
       return;
     }
-    setAddons((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    const merged = dedupeAndMergeAddons([
+      ...addons,
+      { id: `addon-${Date.now()}`, name: inferAddonName(clean), url: clean, enabled: true },
+    ]);
+    const saved = await saveAddonsList(merged);
+    setAddons(saved);
     setAddonUrl('');
-    Alert.alert('Addon agregado', 'Se guardó el manifiesto en KenjiTV.');
+    Alert.alert('Addon listo', 'Se añadió o actualizó sin duplicados.');
+  };
+
+  const handleToggleAddon = async (url) => {
+    const updated = addons.map((a) =>
+      a.url === url ? { ...a, enabled: a.enabled === false ? true : false } : a
+    );
+    const saved = await saveAddonsList(updated);
+    setAddons(saved);
+  };
+
+  const handleResetDefaultAddons = async () => {
+    const saved = await saveAddonsList(DEFAULT_ADDONS);
+    setAddons(saved);
+    Alert.alert('Restaurado', 'Se cargaron los 12 addons base sin duplicados.');
+  };
+
+  const handleVerifyAddons = async () => {
+    setCheckingAddons(true);
+    const nextStatus = {};
+    await Promise.allSettled(
+      addons.map(async (addon) => {
+        const res = await fetchAddonManifest(addon.url);
+        nextStatus[addon.url] = res;
+      })
+    );
+    setAddonStatus(nextStatus);
+    setCheckingAddons(false);
   };
 
   const similarItems = useMemo(() => {
@@ -274,7 +322,7 @@ export default function App() {
             focusedStyle={styles.pillFocused}
             onPress={() => setAddonModalVisible(true)}
           >
-            <Text style={styles.pillText}>Addons ({addons.length})</Text>
+            <Text style={styles.pillText}>Addons ({activeAddonsCount})</Text>
           </TvFocusable>
         </View>
       </View>
@@ -520,7 +568,7 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalTop}>
-              <Text style={styles.modalTitle}>Addons (URL)</Text>
+              <Text style={styles.modalTitle}>Addons ({addons.length})</Text>
               <TvFocusable
                 isTvMode={isTvMode}
                 style={styles.closeWrap}
@@ -539,20 +587,83 @@ export default function App() {
               style={styles.searchInput}
             />
 
-            <TvFocusable
-              isTvMode={isTvMode}
-              style={styles.primaryBtn}
-              focusedStyle={styles.btnFocused}
-              onPress={handleAddAddon}
-            >
-              <Text style={styles.primaryBtnText}>Añadir Addon</Text>
-            </TvFocusable>
+            <View style={styles.addonActions}>
+              <TvFocusable
+                isTvMode={isTvMode}
+                style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                focusedStyle={styles.btnFocused}
+                onPress={handleAddAddon}
+              >
+                <Text style={styles.primaryBtnText}>Añadir</Text>
+              </TvFocusable>
 
-            {addons.map((url) => (
-              <Text key={url} style={styles.addonItem} numberOfLines={1}>
-                • {url}
-              </Text>
-            ))}
+              <TvFocusable
+                isTvMode={isTvMode}
+                style={[styles.secondaryBtn, { flex: 1, marginTop: 0 }]}
+                focusedStyle={styles.pillFocused}
+                onPress={handleVerifyAddons}
+              >
+                <Text style={styles.pillText}>
+                  {checkingAddons ? 'Probando...' : 'Probar URLs'}
+                </Text>
+              </TvFocusable>
+
+              <TvFocusable
+                isTvMode={isTvMode}
+                style={[styles.secondaryBtn, { marginTop: 0, paddingHorizontal: 12 }]}
+                focusedStyle={styles.pillFocused}
+                onPress={handleResetDefaultAddons}
+              >
+                <Text style={styles.pillText}>Reset</Text>
+              </TvFocusable>
+            </View>
+
+            {checkingAddons && (
+              <ActivityIndicator color={THEME.cyan} style={{ marginTop: 10 }} />
+            )}
+
+            <ScrollView style={{ marginTop: 12, maxHeight: 340 }}>
+              {addons.map((addon) => {
+                const status = addonStatus[addon.url];
+                const enabled = addon.enabled !== false;
+                return (
+                  <TvFocusable
+                    key={addon.url}
+                    isTvMode={isTvMode}
+                    style={[styles.addonRow, !enabled && styles.addonRowDisabled]}
+                    focusedStyle={styles.cardFocused}
+                    onPress={() => handleToggleAddon(addon.url)}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.addonName}>{addon.name}</Text>
+                      <Text style={styles.addonUrl} numberOfLines={1}>
+                        {addon.url}
+                      </Text>
+                      {status && (
+                        <Text
+                          style={[
+                            styles.addonStatus,
+                            { color: status.ok ? '#34d399' : '#fb7185' },
+                          ]}
+                        >
+                          {status.ok
+                            ? `Activo${status.version ? ` v${status.version}` : ''} • ${status.catalogCount} cat.`
+                            : `Error: ${status.error}`}
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.addonBadge,
+                        { backgroundColor: enabled ? THEME.cyan : THEME.border, color: enabled ? THEME.bg : THEME.muted },
+                      ]}
+                    >
+                      {enabled ? 'ON' : 'OFF'}
+                    </Text>
+                  </TvFocusable>
+                );
+              })}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -666,7 +777,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    maxHeight: '86%',
+    maxHeight: '88%',
     backgroundColor: THEME.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
@@ -743,5 +854,28 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 10,
   },
-  addonItem: { color: THEME.muted, fontSize: 12, marginTop: 8 },
+  addonActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  addonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: THEME.card,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+  },
+  addonRowDisabled: { opacity: 0.55 },
+  addonName: { color: THEME.text, fontSize: 13, fontWeight: '700' },
+  addonUrl: { color: THEME.muted, fontSize: 11, marginTop: 2 },
+  addonStatus: { fontSize: 11, fontWeight: '600', marginTop: 3 },
+  addonBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginLeft: 10,
+  },
 });
