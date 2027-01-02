@@ -144,6 +144,25 @@ const INITIAL_CATALOG = [
   },
 ];
 
+async function copyTextSafe(text) {
+  if (!text) return false;
+  try {
+    const ExpoClipboard = require('expo-clipboard');
+    if (ExpoClipboard?.setStringAsync) {
+      await ExpoClipboard.setStringAsync(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const rnClipboard = require('react-native').Clipboard;
+    if (rnClipboard?.setString) {
+      rnClipboard.setString(text);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 function canTryInternalPlayer(stream, bridgeUrl) {
   const rawUrl = String(stream?.url || '').trim();
   if (/^https?:\/\//i.test(rawUrl)) return true;
@@ -1021,6 +1040,9 @@ export default function App() {
     return Array.from(map.values());
   }, [remoteCatalog, m3uChannels]);
 
+  const featured = combinedCatalog[0];
+  useEffect(() => { setHeroFailed(false); }, [featured?.id]);
+
   const moviesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'movie'), [combinedCatalog]);
   const seriesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'series'), [combinedCatalog]);
   const liveList = useMemo(
@@ -1090,17 +1112,14 @@ export default function App() {
     showToast('Cache limpiada');
   };
 
-  const handleExportBackup = useCallback(() => {
+  const handleExportBackup = useCallback(async () => {
     const payload = buildBackupPayload({ addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode });
     setBackupText(payload);
-    try {
-      const rnClipboard = require('react-native').Clipboard;
-      if (rnClipboard?.setString) rnClipboard.setString(payload);
-    } catch {}
-    showToast('JSON generado y copiado');
+    const copied = await copyTextSafe(payload);
+    showToast(copied ? 'JSON generado y copiado' : 'JSON generado (cópialo del cuadro)');
   }, [addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode, showToast]);
 
-  const handleCopyDiagnostics = useCallback(() => {
+  const handleCopyDiagnostics = useCallback(async () => {
     const summary = [
       'KenjiTV 1.23.0',
       `Modo: ${isTvMode ? 'TV' : 'Celular'} | Ahorro: ${lowEndMode ? 'ON' : 'OFF'}`,
@@ -1109,11 +1128,8 @@ export default function App() {
       `Streams caídos sesión: ${deadStreamIds.length}`,
     ].join('\n');
     setBackupText(summary);
-    try {
-      const rnClipboard = require('react-native').Clipboard;
-      if (rnClipboard?.setString) rnClipboard.setString(summary);
-    } catch {}
-    showToast('Diagnóstico copiado');
+    const copied = await copyTextSafe(summary);
+    showToast(copied ? 'Diagnóstico copiado' : 'Diagnóstico listo en el cuadro');
   }, [isTvMode, lowEndMode, activeAddonsCount, addons.length, m3uPlaylists, moviesList.length, seriesList.length, liveList.length, deadStreamIds.length, showToast]);
 
   const handleImportBackup = useCallback(() => {
@@ -1193,7 +1209,11 @@ export default function App() {
     setIsInstalling(true);
     const res = await fetchJsonDetailed(normalized, 6500);
     setIsInstalling(false);
-    const manifest = res?.data;
+    if (!res?.ok || !res?.data || typeof res.data !== 'object') {
+      setUrlError('No se pudo leer un manifest JSON válido desde esa URL.');
+      return;
+    }
+    const manifest = res.data;
     const hostName = normalized.replace(/^https?:\/\//i, '').split('/')[0];
     const resources = Array.isArray(manifest?.resources) ? manifest.resources : [];
     const newAddon = {
@@ -1214,11 +1234,8 @@ export default function App() {
 
   const copyMagnetUrl = async (url) => {
     if (!url) return;
-    try {
-      const rnClipboard = require('react-native').Clipboard;
-      if (rnClipboard?.setString) { rnClipboard.setString(url); showToast('Enlace copiado'); return; }
-    } catch {}
-    showToast('Usa Abrir app para copiar/abrir');
+    const copied = await copyTextSafe(url);
+    showToast(copied ? 'Enlace copiado' : 'Usa Abrir app para copiar/abrir');
   };
 
   const launchManualP2P = () => {
@@ -1263,7 +1280,6 @@ export default function App() {
     );
   }
 
-  const featured = combinedCatalog[0];
   const tabs = [
     { id: 'inicio', label: 'Inicio', icon: 'home' },
     { id: 'buscar', label: 'Buscar', icon: 'search' },
@@ -1668,6 +1684,7 @@ export default function App() {
                 if (!nextEpisodeInfo || !playerItemSnapshot) return;
                 setSeason(nextEpisodeInfo.season);
                 setEpisode(nextEpisodeInfo.episode);
+                setDeadStreamIds([]);
                 const nextItem = combinedCatalog.find((c) => c.id === playerItemSnapshot.id) || playerItemSnapshot;
                 closePlayer();
                 openItemModal(nextItem);
