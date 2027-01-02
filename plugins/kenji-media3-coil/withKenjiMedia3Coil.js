@@ -84,23 +84,11 @@ class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
           Player.STATE_ENDED -> "Finalizado"
           else -> "Listo"
         }
-        onStateChange?.invoke(
-          label,
-          exoPlayer.currentPosition.coerceAtLeast(0L),
-          exoPlayer.duration.coerceAtLeast(0L),
-          null
-        )
+        onStateChange?.invoke(label, exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration.coerceAtLeast(0L), null)
       }
-
       override fun onPlayerError(error: PlaybackException) {
         if (released) return
-        val msg = error.errorCodeName ?: error.message ?: "Error Media3"
-        onStateChange?.invoke(
-          "Error Media3",
-          exoPlayer.currentPosition.coerceAtLeast(0L),
-          exoPlayer.duration.coerceAtLeast(0L),
-          msg
-        )
+        onStateChange?.invoke("Error Media3", exoPlayer.currentPosition.coerceAtLeast(0L), exoPlayer.duration.coerceAtLeast(0L), error.errorCodeName ?: error.message ?: "Error Media3")
       }
     })
   }
@@ -110,7 +98,6 @@ class KenjiMedia3PlayerView(context: Context) : FrameLayout(context) {
     pendingUrl = url
     pendingPaused = paused
     pendingSpeed = speed.coerceIn(0.25f, 3.0f)
-
     exoPlayer.setPlaybackSpeed(pendingSpeed)
     if (url.isNullOrBlank()) {
       exoPlayer.stop()
@@ -164,9 +151,7 @@ import com.facebook.react.uimanager.annotations.ReactProp
 
 class KenjiCoilPosterManager : SimpleViewManager<KenjiCoilPosterView>() {
   override fun getName(): String = "KenjiCoilPosterView"
-
-  override fun createViewInstance(reactContext: ThemedReactContext): KenjiCoilPosterView =
-    KenjiCoilPosterView(reactContext)
+  override fun createViewInstance(reactContext: ThemedReactContext): KenjiCoilPosterView = KenjiCoilPosterView(reactContext)
 
   @ReactProp(name = "sourceUrl")
   fun setSourceUrl(view: KenjiCoilPosterView, url: String?) {
@@ -197,13 +182,9 @@ class KenjiMedia3PlayerManager : SimpleViewManager<KenjiMedia3PlayerView>() {
         putString("state", state)
         putDouble("positionMs", posMs.toDouble())
         putDouble("durationMs", durMs.toDouble())
-        if (!errorMsg.isNullOrBlank()) {
-          putString("error", errorMsg)
-        }
+        if (!errorMsg.isNullOrBlank()) putString("error", errorMsg)
       }
-      reactContext
-        .getJSModule(RCTEventEmitter::class.java)
-        .receiveEvent(view.id, "onMedia3State", payload)
+      reactContext.getJSModule(RCTEventEmitter::class.java).receiveEvent(view.id, "onMedia3State", payload)
     }
     return view
   }
@@ -212,47 +193,27 @@ class KenjiMedia3PlayerManager : SimpleViewManager<KenjiMedia3PlayerView>() {
     "onMedia3State" to mapOf("registrationName" to "onMedia3State")
   )
 
-  override fun getCommandsMap(): MutableMap<String, Int> = mutableMapOf(
-    "seekTo" to 1,
-    "setVolume" to 2
-  )
+  override fun getCommandsMap(): MutableMap<String, Int> = mutableMapOf("seekTo" to 1, "setVolume" to 2)
 
   @ReactProp(name = "sourceUrl")
-  fun setSourceUrl(view: KenjiMedia3PlayerView, url: String?) {
-    view.updatePlayback(url = url)
-  }
+  fun setSourceUrl(view: KenjiMedia3PlayerView, url: String?) = view.updatePlayback(url = url)
 
   @ReactProp(name = "paused", defaultBoolean = false)
-  fun setPaused(view: KenjiMedia3PlayerView, isPaused: Boolean) {
-    view.updatePlayback(paused = isPaused)
-  }
+  fun setPaused(view: KenjiMedia3PlayerView, isPaused: Boolean) = view.updatePlayback(paused = isPaused)
 
   @ReactProp(name = "speed", defaultFloat = 1f)
-  fun setSpeed(view: KenjiMedia3PlayerView, playbackSpeed: Float) {
-    view.updatePlayback(speed = playbackSpeed)
-  }
+  fun setSpeed(view: KenjiMedia3PlayerView, playbackSpeed: Float) = view.updatePlayback(speed = playbackSpeed)
 
   @ReactProp(name = "resizeMode")
-  fun setResizeMode(view: KenjiMedia3PlayerView, resizeMode: String?) {
-    view.setResizeModeName(resizeMode)
-  }
+  fun setResizeMode(view: KenjiMedia3PlayerView, resizeMode: String?) = view.setResizeModeName(resizeMode)
 
   @ReactProp(name = "muted", defaultBoolean = false)
-  fun setMuted(view: KenjiMedia3PlayerView, isMuted: Boolean) {
-    view.setVolumeGain(1f, isMuted)
-  }
+  fun setMuted(view: KenjiMedia3PlayerView, isMuted: Boolean) = view.setVolumeGain(1f, isMuted)
 
   override fun receiveCommand(root: KenjiMedia3PlayerView, commandId: String?, args: ReadableArray?) {
     when (commandId) {
-      "seekTo", "1" -> {
-        val ms = args?.getDouble(0)?.toLong() ?: 0L
-        root.seekToMs(ms)
-      }
-      "setVolume", "2" -> {
-        val gain = args?.getDouble(0)?.toFloat() ?: 1f
-        val muted = args?.getBoolean(1) ?: false
-        root.setVolumeGain(gain, muted)
-      }
+      "seekTo", "1" -> root.seekToMs(args?.getDouble(0)?.toLong() ?: 0L)
+      "setVolume", "2" -> root.setVolumeGain(args?.getDouble(0)?.toFloat() ?: 1f, args?.getBoolean(1) ?: false)
     }
   }
 }
@@ -270,7 +231,6 @@ import com.facebook.react.uimanager.ViewManager
 
 class KenjiNativePackage : ReactPackage {
   override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> = emptyList()
-
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
     listOf(KenjiCoilPosterManager(), KenjiMedia3PlayerManager())
 }
@@ -289,7 +249,6 @@ function patchAppGradle(androidRoot) {
     `    implementation "androidx.media3:media3-ui:${MEDIA3_VERSION}"`,
     `    implementation "io.coil-kt:coil:${COIL_VERSION}"`,
   ].join('\n');
-
   if (!content.includes('androidx.media3:media3-exoplayer-hls')) {
     content = content.replace(/dependencies\s*\{/, `dependencies {\n${snippet}`);
     fs.writeFileSync(gradlePath, content);
@@ -309,10 +268,7 @@ module.exports = function withKenjiMedia3Coil(config) {
 
   config = withMainApplication(config, (cfg) => {
     let contents = cfg.modResults.contents;
-    if (contents.includes('com.kenjitv.nativeui.KenjiNativePackage')) {
-      return cfg;
-    }
-
+    if (contents.includes('com.kenjitv.nativeui.KenjiNativePackage')) return cfg;
     if (/PackageList\(this\)\.packages\.apply\s*\{/.test(contents)) {
       contents = contents.replace(
         /PackageList\(this\)\.packages\.apply\s*\{/,
@@ -323,13 +279,7 @@ module.exports = function withKenjiMedia3Coil(config) {
         /packages\.apply\s*\{/,
         'packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
       );
-    } else if (/override fun getPackages\(\)[\s\S]*?return\s+packages/.test(contents)) {
-      contents = contents.replace(
-        /(override fun getPackages\(\)[\s\S]*?)(return\s+packages)/,
-        '$1packages.add(com.kenjitv.nativeui.KenjiNativePackage())\n              $2'
-      );
     }
-
     cfg.modResults.contents = contents;
     return cfg;
   });
@@ -337,41 +287,13 @@ module.exports = function withKenjiMedia3Coil(config) {
   config = withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
     manifest['uses-feature'] = manifest['uses-feature'] || [];
-
     const ensureFeature = (name, required) => {
-      const exists = manifest['uses-feature'].some((f) => f.$?.['android:name'] === name);
-      if (!exists) {
-        manifest['uses-feature'].push({
-          $: { 'android:name': name, 'android:required': String(required) },
-        });
+      if (!manifest['uses-feature'].some((f) => f.$?.['android:name'] === name)) {
+        manifest['uses-feature'].push({ $: { 'android:name': name, 'android:required': String(required) } });
       }
     };
-
     ensureFeature('android.software.leanback', false);
     ensureFeature('android.hardware.touchscreen', false);
-
-    const app = manifest.application?.[0];
-    if (app) {
-      app.$['android:banner'] = app.$['android:banner'] || '@mipmap/ic_launcher';
-      const mainActivity = (app.activity || []).find(
-        (act) => act.$?.['android:name'] === '.MainActivity'
-      );
-      if (mainActivity) {
-        mainActivity['intent-filter'] = mainActivity['intent-filter'] || [];
-        const hasLeanback = mainActivity['intent-filter'].some((flt) =>
-          (flt.category || []).some(
-            (c) => c.$?.['android:name'] === 'android.intent.category.LEANBACK_LAUNCHER'
-          )
-        );
-        if (!hasLeanback) {
-          mainActivity['intent-filter'].push({
-            action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
-            category: [{ $: { 'android:name': 'android.intent.category.LEANBACK_LAUNCHER' } }],
-          });
-        }
-      }
-    }
-
     return cfg;
   });
 
