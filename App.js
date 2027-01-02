@@ -22,6 +22,13 @@ import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
 import { CoilPosterImage } from './src/components/Media3CoilNative';
 import { fetchM3uChannels } from './src/services/m3u';
 import {
+  STORAGE_KEYS,
+  readWithLegacyFallback,
+  buildBackupPayload,
+  parseBackupPayload,
+  probeEndpointHealth,
+} from './src/services/configBackup';
+import {
   getBaseUrl,
   buildMagnetFromStream,
   extractInfoHash,
@@ -36,16 +43,6 @@ import {
   fetchJsonDetailed,
   deduplicateAndSortStreams,
 } from './src/services/stremio';
-
-const ADDONS_KEY = '@kenjitv_addons_v21';
-const LIBRARY_KEY = '@kenjitv_library_v21';
-const HISTORY_KEY = '@kenjitv_history_v21';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v22';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v19';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v12';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v11';
-const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
-const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
 const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
@@ -586,7 +583,10 @@ export default function App() {
   const [streamStatusNote, setStreamStatusNote] = useState('');
   const [isLoadingStreams, setIsLoadingStreams] = useState(false);
   const [playerStream, setPlayerStream] = useState(null);
+  const [playerQueue, setPlayerQueue] = useState([]);
   const [playerItemSnapshot, setPlayerItemSnapshot] = useState(null);
+  const [backupText, setBackupText] = useState('');
+  const [isProbingHealth, setIsProbingHealth] = useState(false);
   const [toast, setToast] = useState(null);
   const [heroFailed, setHeroFailed] = useState(false);
 
@@ -616,22 +616,22 @@ export default function App() {
     const hydrate = async () => {
       try {
         const [a, l, h, r, m, b, s, dm, le] = await Promise.all([
-          AsyncStorage.getItem(ADDONS_KEY),
-          AsyncStorage.getItem(LIBRARY_KEY),
-          AsyncStorage.getItem(HISTORY_KEY),
-          AsyncStorage.getItem(REMOTE_CATALOG_KEY),
-          AsyncStorage.getItem(M3U_URLS_KEY),
-          AsyncStorage.getItem(BRIDGE_URL_KEY),
-          AsyncStorage.getItem(LAST_SYNC_KEY),
-          AsyncStorage.getItem(DEVICE_MODE_KEY),
-          AsyncStorage.getItem(LOW_END_KEY),
+          readWithLegacyFallback(STORAGE_KEYS.addonsV22, STORAGE_KEYS.addonsV20, null),
+          readWithLegacyFallback(STORAGE_KEYS.libraryV22, STORAGE_KEYS.libraryV20, null),
+          readWithLegacyFallback(STORAGE_KEYS.historyV22, STORAGE_KEYS.historyV20, null),
+          readWithLegacyFallback(STORAGE_KEYS.remoteCatalogV22, STORAGE_KEYS.remoteCatalogV20, null),
+          readWithLegacyFallback(STORAGE_KEYS.m3uV22, STORAGE_KEYS.m3uV20, null),
+          AsyncStorage.getItem(STORAGE_KEYS.bridgeUrl),
+          AsyncStorage.getItem(STORAGE_KEYS.lastSync),
+          AsyncStorage.getItem(STORAGE_KEYS.deviceMode),
+          AsyncStorage.getItem(STORAGE_KEYS.lowEndMode),
         ]);
         if (!mountedRef.current) return;
-        setAddons(a ? mergeByUrlOrId(JSON.parse(a), INITIAL_ADDONS) : INITIAL_ADDONS);
-        if (l) setLibraryIds(JSON.parse(l));
-        if (h) setHistory(JSON.parse(h));
-        if (r) setRemoteCatalog(JSON.parse(r));
-        setM3uPlaylists(m ? mergeByUrlOrId(JSON.parse(m), DEFAULT_M3U_PLAYLISTS) : DEFAULT_M3U_PLAYLISTS);
+        setAddons(a ? mergeByUrlOrId(a, INITIAL_ADDONS) : INITIAL_ADDONS);
+        if (Array.isArray(l)) setLibraryIds(l);
+        if (Array.isArray(h)) setHistory(h);
+        if (Array.isArray(r)) setRemoteCatalog(r);
+        setM3uPlaylists(m ? mergeByUrlOrId(m, DEFAULT_M3U_PLAYLISTS) : DEFAULT_M3U_PLAYLISTS);
         if (b) setBridgeUrl(b);
         if (s) setLastSyncAt(Number(s) || 0);
         if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
@@ -641,15 +641,15 @@ export default function App() {
     hydrate();
   }, []);
 
-  useEffect(() => { if (isLoaded) AsyncStorage.setItem(ADDONS_KEY, JSON.stringify(addons)).catch(() => {}); }, [addons, isLoaded]);
-  useEffect(() => { if (isLoaded) AsyncStorage.setItem(M3U_URLS_KEY, JSON.stringify(m3uPlaylists)).catch(() => {}); }, [m3uPlaylists, isLoaded]);
-  useEffect(() => { if (isLoaded) AsyncStorage.setItem(BRIDGE_URL_KEY, bridgeUrl).catch(() => {}); }, [bridgeUrl, isLoaded]);
-  useEffect(() => { if (isLoaded) AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryIds)).catch(() => {}); }, [libraryIds, isLoaded]);
-  useEffect(() => { if (isLoaded) AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {}); }, [history, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(STORAGE_KEYS.addonsV22, JSON.stringify(addons)).catch(() => {}); }, [addons, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(STORAGE_KEYS.m3uV22, JSON.stringify(m3uPlaylists)).catch(() => {}); }, [m3uPlaylists, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(STORAGE_KEYS.bridgeUrl, bridgeUrl).catch(() => {}); }, [bridgeUrl, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(STORAGE_KEYS.libraryV22, JSON.stringify(libraryIds)).catch(() => {}); }, [libraryIds, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(STORAGE_KEYS.historyV22, JSON.stringify(history)).catch(() => {}); }, [history, isLoaded]);
   useEffect(() => {
     if (!isLoaded) return;
     const cap = lowEndMode ? 2500 : 8000;
-    AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog.slice(0, cap))).catch(() => {});
+    AsyncStorage.setItem(STORAGE_KEYS.remoteCatalogV22, JSON.stringify(remoteCatalog.slice(0, cap))).catch(() => {});
   }, [remoteCatalog, isLoaded, lowEndMode]);
 
   useEffect(() => {
@@ -675,13 +675,13 @@ export default function App() {
 
   const selectDeviceMode = async (mode) => {
     setDeviceMode(mode);
-    try { await AsyncStorage.setItem(DEVICE_MODE_KEY, mode); } catch {}
+    try { await AsyncStorage.setItem(STORAGE_KEYS.deviceMode, mode); } catch {}
     showToast(mode === 'tv' ? 'Modo Android TV guardado' : 'Modo Celular guardado');
   };
 
   const toggleLowEndMode = async (val) => {
     setLowEndMode(val);
-    try { await AsyncStorage.setItem(LOW_END_KEY, String(val)); } catch {}
+    try { await AsyncStorage.setItem(STORAGE_KEYS.lowEndMode, String(val)); } catch {}
     showToast(val ? 'Modo ahorro (gama baja) activado' : 'Modo estándar activado');
   };
 
@@ -766,7 +766,6 @@ export default function App() {
       const enabledAddons = addons.filter((a) => a.enabled);
       const enabledM3u = m3uPlaylists.filter((m) => m.enabled);
 
-      // 1) Prioridad: cargar catálogos de addons primero para mostrar pelis/series rápido
       const perAddon = await runInBatches(enabledAddons, lowEndMode ? 4 : 6, (addon) => fetchAddonCatalogWithStatus(addon));
       if (!mountedRef.current) return;
       const nextAddonStatus = {};
@@ -775,7 +774,6 @@ export default function App() {
       const merged = perAddon.flatMap((x) => x?.items || []);
       if (merged.length > 0 || force) setRemoteCatalog(merged);
 
-      // 2) En paralelo/segundo paso: cargar listas M3U sin bloquear pelis y series
       const perM3u = await runInBatches(enabledM3u, lowEndMode ? 3 : 5, (pl) => loadPlaylistSafe(pl, lowEndMode));
       if (!mountedRef.current) return;
       const nextM3uStatus = {};
@@ -785,7 +783,7 @@ export default function App() {
       if (mergedM3u.length > 0 || force) setM3uChannels(mergedM3u);
 
       setLastSyncAt(now);
-      AsyncStorage.setItem(LAST_SYNC_KEY, String(now)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEYS.lastSync, String(now)).catch(() => {});
       setIsSyncing(false);
       if (!silent) showToast(`${merged.length} titulos • ${mergedM3u.length} TV`);
     },
@@ -888,6 +886,7 @@ export default function App() {
       const token = ++modalTokenRef.current;
       setSelectedItem(item);
       setPlayerStream(null);
+      setPlayerQueue([]);
       setPlayerItemSnapshot(null);
       setExpandedPlot(false);
       setMovieMeta(null);
@@ -929,32 +928,50 @@ export default function App() {
     try { await Linking.openURL(targetUrl); } catch { showToast('No se pudo abrir en app externa'); }
   }, [showToast]);
 
-  const startPlayback = useCallback((item, stream) => {
-    if (!stream || (!stream.url && !stream.magnetUrl)) {
-      showToast('Este enlace no tiene URL reproducible');
-      return;
-    }
-    const targetUrl = String(stream.url || stream.magnetUrl || '');
-    if (targetUrl.startsWith('magnet:') && !stream.isBridge && !stream.isDirectHttp) {
-      showToast('Abriendo magnet en app externa...');
-      openStreamUrl(stream);
-      return;
-    }
-    const safeItem = item || selectedItem || { id: 'player', title: 'Reproductor', stremType: 'movie', type: 'Pelicula' };
-    setPlayerItemSnapshot({ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#05060b', stremType: safeItem.stremType || 'movie', type: safeItem.type || 'Pelicula' });
-    setPlayerStream(stream);
-    setSelectedItem(null);
-    if (safeItem.id) {
-      setHistory((prev) => [{ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: 0.25 }, ...prev.filter((h) => h.id !== safeItem.id)].slice(0, lowEndMode ? 4 : 10));
-    }
-  }, [selectedItem, lowEndMode, showToast, openStreamUrl]);
+  const startPlayback = useCallback(
+    (item, stream, queueOverride = null) => {
+      if (!stream || (!stream.url && !stream.magnetUrl)) {
+        showToast('Este enlace no tiene URL reproducible');
+        return;
+      }
+      const targetUrl = String(stream.url || stream.magnetUrl || '');
+      if (targetUrl.startsWith('magnet:') && !stream.isBridge && !stream.isDirectHttp) {
+        showToast('Abriendo magnet en app externa...');
+        openStreamUrl(stream);
+        return;
+      }
+      const safeItem = item || selectedItem || { id: 'player', title: 'Reproductor', stremType: 'movie', type: 'Pelicula' };
+      const nextQueue =
+        Array.isArray(queueOverride) && queueOverride.length > 0
+          ? queueOverride
+          : Array.isArray(resolvedStreams) && resolvedStreams.length > 0
+            ? resolvedStreams
+            : [stream];
+
+      setPlayerQueue(nextQueue);
+      setPlayerItemSnapshot({ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#05060b', stremType: safeItem.stremType || 'movie', type: safeItem.type || 'Pelicula' });
+      setPlayerStream(stream);
+      setSelectedItem(null);
+      if (safeItem.id) {
+        setHistory((prev) => [{ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: 0.25 }, ...prev.filter((h) => h.id !== safeItem.id)].slice(0, lowEndMode ? 4 : 10));
+      }
+    },
+    [selectedItem, resolvedStreams, lowEndMode, showToast, openStreamUrl]
+  );
 
   const currentSeasonEpisodes = useMemo(() => episodesBySeason[season] || buildFallbackEpisodes(season), [episodesBySeason, season]);
 
   const combinedCatalog = useMemo(() => {
     const map = new Map();
+    const seenM3uUrls = new Set();
     remoteCatalog.forEach((item) => { if (item?.id && !map.has(item.id)) map.set(item.id, item); });
-    m3uChannels.forEach((ch) => { if (ch?.id && !map.has(ch.id)) map.set(ch.id, ch); });
+    m3uChannels.forEach((ch) => {
+      if (!ch?.id || map.has(ch.id)) return;
+      const streamUrl = String(ch?.streams?.[0]?.url || '').trim().toLowerCase();
+      if (streamUrl && seenM3uUrls.has(streamUrl)) return;
+      if (streamUrl) seenM3uUrls.add(streamUrl);
+      map.set(ch.id, ch);
+    });
     INITIAL_CATALOG.forEach((item) => { if (!map.has(item.id)) map.set(item.id, item); });
     return Array.from(map.values());
   }, [remoteCatalog, m3uChannels]);
@@ -1007,9 +1024,56 @@ export default function App() {
   const resetAddons = () => { setAddons(INITIAL_ADDONS); setM3uPlaylists(DEFAULT_M3U_PLAYLISTS); showToast('Addons y M3U restaurados'); };
   const clearCache = async () => {
     setRemoteCatalog([]); setM3uChannels([]); setHistory([]); setLastSyncAt(0);
-    await Promise.all([AsyncStorage.removeItem(REMOTE_CATALOG_KEY), AsyncStorage.removeItem(HISTORY_KEY), AsyncStorage.removeItem(LAST_SYNC_KEY)]).catch(() => {});
+    await Promise.all([AsyncStorage.removeItem(STORAGE_KEYS.remoteCatalogV22), AsyncStorage.removeItem(STORAGE_KEYS.historyV22), AsyncStorage.removeItem(STORAGE_KEYS.lastSync)]).catch(() => {});
     showToast('Cache limpiada');
   };
+
+  const handleExportBackup = useCallback(() => {
+    const payload = buildBackupPayload({ addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode });
+    setBackupText(payload);
+    try {
+      const rnClipboard = require('react-native').Clipboard;
+      if (rnClipboard?.setString) rnClipboard.setString(payload);
+    } catch {}
+    showToast('JSON generado y copiado');
+  }, [addons, m3uPlaylists, bridgeUrl, libraryIds, history, deviceMode, lowEndMode, showToast]);
+
+  const handleImportBackup = useCallback(() => {
+    try {
+      const imported = parseBackupPayload(backupText);
+      if (imported.addons) setAddons(imported.addons);
+      if (imported.m3uPlaylists) setM3uPlaylists(imported.m3uPlaylists);
+      if (typeof imported.bridgeUrl === 'string') setBridgeUrl(imported.bridgeUrl);
+      if (imported.libraryIds) setLibraryIds(imported.libraryIds);
+      if (imported.history) setHistory(imported.history);
+      if (imported.deviceMode) setDeviceMode(imported.deviceMode);
+      setLowEndMode(imported.lowEndMode);
+      showToast('Respaldo JSON restaurado');
+    } catch {
+      showToast('JSON inválido: revisa el texto pegado');
+    }
+  }, [backupText, showToast]);
+
+  const handleProbeHealth = useCallback(async () => {
+    if (isProbingHealth) return;
+    setIsProbingHealth(true);
+    showToast('Probando salud de addons y M3U...');
+    const nextAddonStatus = { ...addonStatusMap };
+    const nextM3uStatus = { ...m3uStatusMap };
+    await runInBatches(addons, 4, async (addon) => {
+      const res = await probeEndpointHealth(addon.url, 4500);
+      nextAddonStatus[addon.id] = res.label;
+    });
+    await runInBatches(m3uPlaylists, 4, async (pl) => {
+      const res = await probeEndpointHealth(pl.url, 4500);
+      nextM3uStatus[pl.id] = res.label;
+    });
+    if (!mountedRef.current) return;
+    setAddonStatusMap(nextAddonStatus);
+    setM3uStatusMap(nextM3uStatus);
+    setIsProbingHealth(false);
+    showToast('Diagnóstico de salud completado');
+  }, [isProbingHealth, addons, m3uPlaylists, addonStatusMap, m3uStatusMap, showToast]);
 
   const toggleLibrary = useCallback((id) => {
     setLibraryIds((prev) => {
@@ -1067,7 +1131,11 @@ export default function App() {
     const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
     const magnetUrl = trimmed.toLowerCase().startsWith('magnet:') ? trimmed : infoHash ? `magnet:?xt=urn:btih:${infoHash}` : trimmed;
     setResolvedSubtitles([]);
-    startPlayback({ id: 'manual-p2p', title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' }, { id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true });
+    startPlayback(
+      { id: 'manual-p2p', title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' },
+      { id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true },
+      [{ id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true }]
+    );
   };
 
   const renderGridItem = useCallback(
@@ -1115,6 +1183,12 @@ export default function App() {
   const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
   const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
   const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
+
+  const closePlayer = () => {
+    setPlayerStream(null);
+    setPlayerItemSnapshot(null);
+    setPlayerQueue([]);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -1249,12 +1323,33 @@ export default function App() {
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.20.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.21.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={clearCache}><Ionicons name="trash-bin-outline" size={14} color="#fda4af" /><Text style={[styles.actionChipText, { color: '#fda4af' }]}>Limpiar cache</Text></TvFocusable>
             </View>
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Respaldo JSON y salud</Text>
+            <View style={styles.rowWrap}>
+              <TvFocusable style={styles.actionChip} onPress={handleExportBackup}><Ionicons name="download-outline" size={14} color="#4ade80" /><Text style={styles.actionChipText}>Exportar JSON</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={handleImportBackup}><Ionicons name="cloud-upload-outline" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Importar JSON</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={handleProbeHealth} disabled={isProbingHealth}>
+                {isProbingHealth ? <ActivityIndicator size="small" color="#fbbf24" /> : <Ionicons name="pulse-outline" size={14} color="#fbbf24" />}
+                <Text style={styles.actionChipText}>Probar salud</Text>
+              </TvFocusable>
+            </View>
+            <TextInput
+              style={[styles.input, { marginTop: 10, minHeight: 92, textAlignVertical: 'top' }]}
+              placeholder="Pega aquí un JSON de respaldo para restaurar o pulsa Exportar JSON..."
+              placeholderTextColor="#64748b"
+              value={backupText}
+              onChangeText={setBackupText}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
           </View>
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Bridge HTTP P2P (opcional)</Text>
@@ -1344,7 +1439,7 @@ export default function App() {
                     style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
                     onPress={() => {
                       const firstPlayable = resolvedStreams.find((st) => st?.url || st?.magnetUrl);
-                      if (firstPlayable) startPlayback(selectedItem, firstPlayable);
+                      if (firstPlayable) startPlayback(selectedItem, firstPlayable, resolvedStreams);
                       else loadStreamsForItem(selectedItem, season, episode, modalTokenRef.current);
                     }}
                   >
@@ -1410,7 +1505,7 @@ export default function App() {
                     <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
                     {resolvedStreams.map((s) => (
                       <View key={s.id} style={styles.streamRow}>
-                        <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s)}><Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text><Text style={styles.cardMeta}>{s.size} • {s.speed}</Text></TvFocusable>
+                        <TvFocusable style={{ flex: 1 }} onPress={() => startPlayback(selectedItem, s, resolvedStreams)}><Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text><Text style={styles.cardMeta}>{s.size} • {s.speed}</Text></TvFocusable>
                         <TvFocusable onPress={() => openStreamUrl(s)} style={styles.extIcon}><Ionicons name="open-outline" size={18} color="#38bdf8" /></TvFocusable>
                       </View>
                     ))}
@@ -1422,17 +1517,19 @@ export default function App() {
         </View>
       </Modal>
 
-      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}>
+      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={closePlayer}>
         {playerStream ? (
-          <PlayerErrorBoundary onExternalOpen={() => openStreamUrl(playerStream)} onClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}>
+          <PlayerErrorBoundary onExternalOpen={() => openStreamUrl(playerStream)} onClose={closePlayer}>
             <KenjiVideoPlayer
               stream={playerStream}
+              streamQueue={playerQueue}
               title={playerItemSnapshot?.title || 'Reproductor'}
               addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
               episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
               bridgeUrl={bridgeUrl}
               subtitles={resolvedSubtitles}
-              onClose={() => { setPlayerStream(null); setPlayerItemSnapshot(null); }}
+              onSwitchStream={(nextStream) => setPlayerStream(nextStream)}
+              onClose={closePlayer}
               onExternalOpen={openStreamUrl}
               onCopyMagnet={copyMagnetUrl}
               onProgress={(val) => recordHistory(playerItemSnapshot, playerStream, val)}
