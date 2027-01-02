@@ -21,7 +21,6 @@ import {
 import {
   isDirectPlayableUrl,
   extractInfoHash,
-  buildMagnetFromStream,
   buildBridgeStreamUrl,
 } from '../services/stremio';
 
@@ -49,8 +48,20 @@ function getRiskyCodecLabel(stream, uri) {
   return '';
 }
 
-function ExpoVideoStage({ uri, paused, speed, muted, volumePct, contentFit, onMeta, onError }) {
+function ExpoVideoStage({
+  uri,
+  paused,
+  speed,
+  muted,
+  volumePct,
+  contentFit,
+  startAtSec = 0,
+  onMeta,
+  onError,
+}) {
   const safeUri = uri || SAFE_FALLBACK_MEDIA;
+  const didSeekInitialRef = useRef(false);
+
   const player = useVideoPlayer(safeUri, (p) => {
     try {
       p.loop = false;
@@ -65,11 +76,22 @@ function ExpoVideoStage({ uri, paused, speed, muted, volumePct, contentFit, onMe
   });
 
   useEffect(() => {
+    didSeekInitialRef.current = false;
+  }, [uri]);
+
+  useEffect(() => {
     if (!player || !uri) return;
     let active = true;
     const statusSub = player.addListener?.('statusChange', (ev) => {
       if (!active) return;
       if (ev.status === 'readyToPlay') {
+        if (!didSeekInitialRef.current && startAtSec > 5) {
+          didSeekInitialRef.current = true;
+          try {
+            if (typeof player.seekTo === 'function') player.seekTo(startAtSec);
+            else player.currentTime = startAtSec;
+          } catch {}
+        }
         onMeta?.({ state: 'Reproduciendo', duration: player.duration || 0 });
         if (!paused) {
           try { player.play(); } catch {}
@@ -89,7 +111,7 @@ function ExpoVideoStage({ uri, paused, speed, muted, volumePct, contentFit, onMe
       try { statusSub?.remove?.(); } catch {}
       try { timeSub?.remove?.(); } catch {}
     };
-  }, [player, uri, paused, onMeta, onError]);
+  }, [player, uri, paused, startAtSec, onMeta, onError]);
 
   useEffect(() => {
     if (!player || !uri) return;
@@ -121,6 +143,8 @@ export default function KenjiVideoPlayer({
   addonBadge = '',
   bridgeUrl,
   subtitles = [],
+  initialPositionSec = 0,
+  autoFailoverEnabled = true,
   onClose,
   onExternalOpen,
   onCopyMagnet,
@@ -140,6 +164,8 @@ export default function KenjiVideoPlayer({
   const riskLabel = useMemo(() => getRiskyCodecLabel(stream, playableUri), [stream, playableUri]);
   const media3Ref = useRef(null);
   const mountedRef = useRef(true);
+  const lastSavedSecRef = useRef(0);
+  const failoverTimerRef = useRef(null);
 
   const [hudVisible, setHudVisible] = useState(true);
   const [locked, setLocked] = useState(false);
@@ -147,9 +173,9 @@ export default function KenjiVideoPlayer({
   const [retryNonce, setRetryNonce] = useState(0);
   const [nativeError, setNativeError] = useState('');
   const [playerState, setPlayerState] = useState(directUrl ? 'Cargando...' : 'Enlace P2P');
-  const [p2pMode, setP2pMode] = useState(bridgeTarget ? 'webview' : 'info');
+  const [failoverCountdown, setFailoverCountdown] = useState(0);
 
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(Number(initialPositionSec) || 0);
   const [duration, setDuration] = useState(0);
   const [volumePct, setVolumePct] = useState(100);
   const [muted, setMuted] = useState(false);
@@ -160,7 +186,9 @@ export default function KenjiVideoPlayer({
 
   const currentQueueIdx = useMemo(() => {
     if (!Array.isArray(streamQueue) || streamQueue.length === 0) return -1;
-    const found = streamQueue.findIndex((s) => s?.id === stream?.id || (s?.url && s.url === stream?.url));
+    const found = streamQueue.findIndex(
+      (s) => s?.id === stream?.id || (s?.url && s.url === stream?.url)
+    );
     return found >= 0 ? found : 0;
   }, [streamQueue, stream]);
 
@@ -169,32 +197,85 @@ export default function KenjiVideoPlayer({
     return streamQueue[(currentQueueIdx + 1) % streamQueue.length];
   }, [streamQueue, currentQueueIdx]);
 
+  const clearFailoverTimer = useCallback(() => {
+    if (failoverTimerRef.current) {
+      clearInterval(failoverTimerRef.current);
+      failoverTimerRef.current = null;
+    }
+    setFailoverCountdown(0);
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
+    return () => {
+      mountedRef.current = false;
+      clearFailoverTimer();
+    };
+  }, [clearFailoverTimer]);
 
   useEffect(() => {
+    clearFailoverTimer();
     setNativeError('');
     setPaused(false);
-    setCurrentTime(0);
+    setCurrentTime(Number(initialPositionSec) || 0);
     setDuration(0);
+    lastSavedSecRef.current = 0;
     setPlayerState(playableUri ? 'Cargando...' : 'Enlace P2P');
-  }, [playableUri, stream?.id, retryNonce]);
+  }, [playableUri, stream?.id, retryNonce, initialPositionSec, clearFailoverTimer]);
 
-  const handleExpoMeta = useCallback((meta) => {
-    if (!mountedRef.current) return;
-    if (meta.state) setPlayerState(meta.state);
-    if (typeof meta.currentTime === 'number') setCurrentTime(meta.currentTime);
-    if (typeof meta.duration === 'number' && meta.duration > 0) setDuration(meta.duration);
-  }, []);
+  const emitProgressIfNeeded = useCallback(
+    (curSec, durSec) => {
+      if (!onProgress || curSec < 5) return;
+      if (Math.abs(curSec - lastSavedSecRef.current) >= 15) {
+        lastSavedSecRef.current = curSec;
+        const ratio = durSec > 0 ? Math.max(0.05, Math.min(0.99, curSec / durSec)) : 0.25;
+        onProgress({ progress: ratio, positionSec: Math.floor(curSec), durationSec: Math.floor(durSec || 0) });
+      }
+    },
+    [onProgress]
+  );
 
-  const handleNativeError = useCallback((msg) => {
-    if (!mountedRef.current) return;
-    setNativeError(String(msg || 'No se pudo decodificar este stream'));
-    setPlayerState('Error de stream');
-    setPaused(true);
-  }, []);
+  const handleExpoMeta = useCallback(
+    (meta) => {
+      if (!mountedRef.current) return;
+      if (meta.state) setPlayerState(meta.state);
+      const nextCur = typeof meta.currentTime === 'number' ? meta.currentTime : currentTime;
+      const nextDur = typeof meta.duration === 'number' && meta.duration > 0 ? meta.duration : duration;
+      if (typeof meta.currentTime === 'number') setCurrentTime(meta.currentTime);
+      if (typeof meta.duration === 'number' && meta.duration > 0) setDuration(meta.duration);
+      emitProgressIfNeeded(nextCur, nextDur);
+    },
+    [currentTime, duration, emitProgressIfNeeded]
+  );
+
+  const handleNativeError = useCallback(
+    (msg) => {
+      if (!mountedRef.current) return;
+      setNativeError(String(msg || 'No se pudo decodificar este stream'));
+      setPlayerState('Error de stream');
+      setPaused(true);
+
+      if (autoFailoverEnabled && nextStream) {
+        clearFailoverTimer();
+        let left = 3;
+        setFailoverCountdown(left);
+        failoverTimerRef.current = setInterval(() => {
+          left -= 1;
+          if (!mountedRef.current) {
+            clearFailoverTimer();
+            return;
+          }
+          if (left <= 0) {
+            clearFailoverTimer();
+            onSwitchStream?.(nextStream);
+          } else {
+            setFailoverCountdown(left);
+          }
+        }, 1000);
+      }
+    },
+    [autoFailoverEnabled, nextStream, clearFailoverTimer, onSwitchStream]
+  );
 
   const togglePlay = () => { if (!nativeError) setPaused((p) => !p); };
   const seekBy = (deltaSec) => {
@@ -221,8 +302,14 @@ export default function KenjiVideoPlayer({
     }
   };
 
-  const progressRatio = useMemo(() => (!duration || duration <= 0 ? 0 : Math.max(0, Math.min(1, currentTime / duration))), [currentTime, duration]);
-  const remainingText = useMemo(() => (!duration || duration <= 0 ? '-00:00' : `-${formatClock(Math.max(0, duration - currentTime))}`), [duration, currentTime]);
+  const progressRatio = useMemo(
+    () => (!duration || duration <= 0 ? 0 : Math.max(0, Math.min(1, currentTime / duration))),
+    [currentTime, duration]
+  );
+  const remainingText = useMemo(
+    () => (!duration || duration <= 0 ? '-00:00' : `-${formatClock(Math.max(0, duration - currentTime))}`),
+    [duration, currentTime]
+  );
   const barWidth = Dimensions.get('window').width - 140;
 
   if (!playableUri) {
@@ -274,13 +361,24 @@ export default function KenjiVideoPlayer({
             <Ionicons name="warning-outline" size={44} color="#f43f5e" />
             <Text style={styles.p2pLabel}>{nativeError}</Text>
             {riskLabel ? <Text style={styles.warnBadge}>{riskLabel}</Text> : null}
+            {failoverCountdown > 0 && nextStream ? (
+              <Text style={styles.failoverText}>
+                Saltando a siguiente fuente en {failoverCountdown}s...
+              </Text>
+            ) : null}
             <View style={styles.errorActions}>
+              {failoverCountdown > 0 && (
+                <TouchableOpacity style={styles.pillBtn} onPress={clearFailoverTimer}>
+                  <Ionicons name="close-circle-outline" size={16} color="#fff" />
+                  <Text style={styles.pillBtnText}>Cancelar auto-salto</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.pillBtn} onPress={() => setRetryNonce((n) => n + 1)}>
                 <Ionicons name="refresh" size={16} color="#fff" />
                 <Text style={styles.pillBtnText}>Reintentar</Text>
               </TouchableOpacity>
               {nextStream && (
-                <TouchableOpacity style={[styles.pillBtn, styles.accentBtn]} onPress={() => onSwitchStream?.(nextStream)}>
+                <TouchableOpacity style={[styles.pillBtn, styles.accentBtn]} onPress={() => { clearFailoverTimer(); onSwitchStream?.(nextStream); }}>
                   <Ionicons name="play-skip-forward" size={16} color="#fff" />
                   <Text style={styles.pillBtnText}>Siguiente fuente</Text>
                 </TouchableOpacity>
@@ -306,8 +404,11 @@ export default function KenjiVideoPlayer({
               const nativeEv = ev?.nativeEvent || {};
               if (nativeEv.error) { handleNativeError(nativeEv.error); return; }
               if (nativeEv.state) setPlayerState(nativeEv.state);
-              if (typeof nativeEv.positionMs === 'number') setCurrentTime(nativeEv.positionMs / 1000);
-              if (typeof nativeEv.durationMs === 'number' && nativeEv.durationMs > 0) setDuration(nativeEv.durationMs / 1000);
+              const nextCur = typeof nativeEv.positionMs === 'number' ? nativeEv.positionMs / 1000 : currentTime;
+              const nextDur = typeof nativeEv.durationMs === 'number' && nativeEv.durationMs > 0 ? nativeEv.durationMs / 1000 : duration;
+              if (typeof nativeEv.positionMs === 'number') setCurrentTime(nextCur);
+              if (typeof nativeEv.durationMs === 'number' && nativeEv.durationMs > 0) setDuration(nextDur);
+              emitProgressIfNeeded(nextCur, nextDur);
             }}
           />
         ) : (
@@ -319,6 +420,7 @@ export default function KenjiVideoPlayer({
             muted={muted}
             volumePct={volumePct}
             contentFit={ASPECT_MODES[aspectIdx]}
+            startAtSec={Number(initialPositionSec) || 0}
             onMeta={handleExpoMeta}
             onError={handleNativeError}
           />
@@ -452,5 +554,6 @@ const styles = StyleSheet.create({
   centerBox: { alignItems: 'center', paddingHorizontal: 24, zIndex: 10 },
   p2pLabel: { color: '#f8fafc', fontSize: 14, fontWeight: '700', marginTop: 10, textAlign: 'center' },
   warnBadge: { color: '#fbbf24', fontSize: 12, marginTop: 6, textAlign: 'center' },
+  failoverText: { color: '#38bdf8', fontSize: 12, fontWeight: '700', marginTop: 8, textAlign: 'center' },
   errorActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 14 },
 });
