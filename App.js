@@ -37,13 +37,13 @@ import {
   deduplicateAndSortStreams,
 } from './src/services/stremio';
 
-const ADDONS_KEY = '@kenjitv_addons_v17';
-const LIBRARY_KEY = '@kenjitv_library_v17';
-const HISTORY_KEY = '@kenjitv_history_v17';
-const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v17';
-const M3U_URLS_KEY = '@kenjitv_m3u_urls_v15';
-const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v11';
-const LAST_SYNC_KEY = '@kenjitv_last_sync_v7';
+const ADDONS_KEY = '@kenjitv_addons_v19';
+const LIBRARY_KEY = '@kenjitv_library_v19';
+const HISTORY_KEY = '@kenjitv_history_v19';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v19';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v17';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v12';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v9';
 const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
 const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
@@ -52,11 +52,105 @@ const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
 const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
 const AVATAR_COLORS = ['#e11d48', '#0284c7', '#7c3aed', '#0d9488', '#d97706'];
 
+const LIVE_COUNTRY_FILTERS = [
+  { id: 'Todos', label: 'Todos' },
+  { id: 'PR', label: 'Puerto Rico' },
+  { id: 'US', label: 'USA' },
+  { id: 'Latino', label: 'Latino' },
+  { id: 'ES', label: 'España' },
+  { id: 'MX', label: 'México' },
+  { id: 'CO', label: 'Colombia' },
+  { id: 'AR', label: 'Argentina' },
+  { id: 'CL', label: 'Chile' },
+];
+
+const LIVE_GENRE_FILTERS = [
+  { id: 'Todos', label: 'Todo tema' },
+  { id: 'Deportes', label: 'Deportes' },
+  { id: 'Entretenimiento', label: 'Entretenimiento' },
+  { id: 'Noticias', label: 'Noticias' },
+  { id: 'Peliculas', label: 'Películas' },
+  { id: 'Infantil', label: 'Infantil' },
+  { id: 'Musica', label: 'Música' },
+];
+
 const DEFAULT_M3U_PLAYLISTS = [
   {
     id: 'iptv-latam',
     name: 'IPTV-Org LATAM',
     url: 'https://iptv-org.github.io/iptv/regions/latam.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-master',
+    name: 'TecnoTV Master',
+    url: 'https://tecnotv.club/kk8t/listamaster.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-deportes',
+    name: 'TecnoTV Deportiva',
+    url: 'https://tecnotv.club/kk8t/listadeportiva.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-peliculas',
+    name: 'TecnoTV Películas',
+    url: 'https://tecnotv.club/kk8t/peliculas.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista2',
+    name: 'TecnoTV Lista 2',
+    url: 'https://tecnotv.club/kk8t/lista2.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista3',
+    name: 'TecnoTV Lista 3',
+    url: 'https://tecnotv.club/kk8t/lista3.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista4',
+    name: 'TecnoTV Lista 4',
+    url: 'https://tecnotv.club/kk8t/lista4.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista5',
+    name: 'TecnoTV Lista 5',
+    url: 'https://tecnotv.club/kk8t/lista5.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista6',
+    name: 'TecnoTV Lista 6',
+    url: 'https://tecnotv.club/kk8t/lista6.m3u',
+    enabled: true,
+  },
+  {
+    id: 'tecnotv-lista7',
+    name: 'TecnoTV Lista 7',
+    url: 'https://tecnotv.club/kk8t/lista7.m3u',
+    enabled: true,
+  },
+  {
+    id: 'iptv-pr',
+    name: 'IPTV-Org Puerto Rico',
+    url: 'https://iptv-org.github.io/iptv/countries/pr.m3u',
+    enabled: true,
+  },
+  {
+    id: 'iptv-us',
+    name: 'IPTV-Org USA',
+    url: 'https://iptv-org.github.io/iptv/countries/us.m3u',
+    enabled: true,
+  },
+  {
+    id: 'iptv-spa',
+    name: 'IPTV-Org Español',
+    url: 'https://iptv-org.github.io/iptv/languages/spa.m3u',
     enabled: true,
   },
 ];
@@ -175,6 +269,116 @@ const INITIAL_ADDONS = [
     resources: ['subtitles'],
     catalogs: [],
   },
+  {
+    id: 'torrentio-global',
+    name: 'Torrentio Global',
+    type: 'Streams',
+    description: 'Múltiples trackers y proveedores globales.',
+    url: 'https://torrentio.strem.fun/providers=yts,eztv,rarbg,1337x,ext,thepiratebay,kickasstorrents,torrentgalaxy,uindex,knaben,magnetdl,horriblesubs,nyaasi,animetosho,tokyotosho,anidex,nekobt,rutor,rutracker,comando,bludv,micoleaodublado,torrent9,ilcorsaronero,mejortorrent,wolfmax4k,besttorrents/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'mediafusion-elf',
+    name: 'MediaFusion ElfHosted',
+    type: 'Streams',
+    description: 'Streams y eventos en vivo vía MediaFusion.',
+    url: 'https://mediafusion.elfhosted.com/D-s4cDoakykJyG8BL1DyHRM4hBTS0ndStkhoByVkrZEqD3FXIE_HqcGsXZNG8_AsKiqFr7CAgzVRHrfOVfwTJ8QUqpo9wNiFTX0xhynKw5EDIHAJmUeuBMJvAhCgpqT-Sob5DcqHnbOxzkqUjEGkSTfWP4SySq5Z2wB9TcEan2_JpqJ21_tLa4s_THaUhM8JTJ40LeJnJouZxL9HcN02AHHxGgUx13jE8b4PU5retpII83KgKkNC0TgJbXlPjqWbYHQeFFEL-0bdG2Bg0L_q3m66jN6o4lxwvaGY1B02sfbMhlOZdDw7SB8_GQELMaVXOKAgqfjwglS2SRTQBbf542o3o_zylxw91OQuNFjBJK1TEsxBO5ph8HP3SYnKx4hGVJQJ1bxhOecweFM7v7487eLTrzuxeo69K6wJ-OWUYDiWVd40bP9Su0we4a7FfJB0bpWHiNzsQs4vgdA7Np6Lw2nYhje0sNKLN0R340pGak9i-5HNg5MpuNTb4Qpxn9qa_Diyz1g7OdT8D3uy8KCM7xFY9YnaZ3mhVUUJPUykpEbBBQ94OW2zjdLtsW18U1dnwVN9dY7I4gL1wyKHLtkZIYGJaUwhnSojSrlBmMt9JzmHZdMpTnOCkPJn8trSN4cJ-eXWvi5BP-XS_smL2a-HtdgnLu_r7HJ3gPmX8lAaN7HvwvQ6duhoGtczUNboTXqvPiirNL4rDSrf-kam9DNUuuHYF5jFhBoFnL9RAgaLHjtAiMninXd1kUreIN_Ag2V3lIyfcBZgavC_Grp8ciHzTIkvU1D4u8ceSxkOFmBbZtGsSnypJ-nwdG2wuKORfzaxyPHFjy-WO5t5i5zlvk-58REN8fyqFkdAtNFAxh2pHAsRwKCml6ihgrKlftbfwug01HCJk-kCaHg8ZjapsSAhqtn0cv2qYy2HtvBAUAdQ_E_Y_vRGWS3RonlD9NUHfAYxjPUJNsgu9nQyLGn6QzfTjrSS2nDE-FXwF4siM1n_n0uwZLZ5uyt9Wc861O0IkHM0j5a8agXFanR7XwiIxvD30QPw/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'aiostreams-elf',
+    name: 'AIOStreams ElfHosted',
+    type: 'Streams',
+    description: 'Agregador AIOStreams en ElfHosted.',
+    url: 'https://aiostreams.elfhosted.com/stremio/23cc55df-c069-4377-9f01-52d76293256c/eyJpIjoiVXNjcmVVandhQ3JmZE5DdkI2cHJzdz09IiwiZSI6ImpaOGI4VGd3V0JkT3dESXZqTUtJQUlsdG5OZzVSMnhGWmxHNnByclNzblU9IiwidCI6ImEifQ/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'stremio-latino',
+    name: 'Stremio Latino',
+    type: 'Catalogo',
+    description: 'Catálogo latino para Stremio.',
+    url: 'https://965d83ef8484-stremio-latino.baby-beamup.club/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'ltan-anime',
+    name: 'LTAN Anime',
+    type: 'Catalogo',
+    description: 'Catálogo y streams de anime.',
+    url: 'https://ltan-anime.jarvhi.com/addon/eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMjU1MTktODU4ZmI0MDYifQ.eyJzdWIiOiI2YjM4N2YzMjk0M2ViNDM0ZTU1NzdmODEiLCJhdWQiOiJsdGFuLWFuaW1lIiwianRpIjoiOWYxZWNlZTMtMzcxYi00NTU2LThlZGUtOTg3N2M3YmJmMzdmIiwiaWF0IjoxNzk4ODY0NzQxLCJleHAiOjE4MDQwNDg3NDB9.z3k_mtd43qIaioXkGIrkWbfxPaluXOeRxyhoxy1C5oBpnU9ss9AkuaPXGhNFKDQcWoH6tNJquIxxXop1jY_WAw/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog', 'stream'],
+    catalogs: [],
+  },
+  {
+    id: 'latinobox',
+    name: 'LatinoBox',
+    type: 'Streams',
+    description: 'Enlaces y catálogos en español latino.',
+    url: 'https://latinobox.daleplay.biz/c/eyJ1c2VyS2V5IjoidXNyX3AycF9lNTU3ZTg4ZWVmMTA4ZGY4ZmY0IiwidG9yYm94QXBpS2V5IjoiIiwiYWxsZGVicmlkQXBpS2V5IjoiIiwicmVhbGRlYnJpZEFwaUtleSI6IiIsInJlc29sdXRpb25zIjpbIjIxNjBwIiwiMTA4MHAiLCI3MjBwIiwiNDgwcCJdLCJtYXhTaXplR0IiOjEyMCwiYWxsb3dDYW0iOmZhbHNlLCJvbmx5Q2FjaGVkIjpmYWxzZSwiaW5jbHVkZUNhdGFsb2dzIjp0cnVlLCJsYW5nTW9kZSI6ImNhc2NhZGVfbGF0aW5vIiwidiI6Mn0/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog', 'stream'],
+    catalogs: [],
+  },
+  {
+    id: 'hispasubs',
+    name: 'HispaSubs',
+    type: 'Subtitulos',
+    description: 'Subtítulos en español.',
+    url: 'https://hispasubs.ak-forge.workers.dev/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['subtitles'],
+    catalogs: [],
+  },
+  {
+    id: 'vegettoson83',
+    name: 'Vegettoson83',
+    type: 'Streams',
+    description: 'Addon personalizado de streams.',
+    url: 'https://123456.vegettoson83.workers.dev/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'comet-elf',
+    name: 'Comet ElfHosted',
+    type: 'Streams',
+    description: 'Scraper rápido de streams (ES/LAT/EN).',
+    url: 'https://comet.elfhosted.com/eyJtYXhSZXN1bHRzUGVyUmVzb2x1dGlvbiI6MCwibWF4U2l6ZSI6MCwiY2FjaGVkT25seSI6ZmFsc2UsInNvcnRDYWNoZWRVbmNhY2hlZFRvZ2V0aGVyIjpmYWxzZSwicmVtb3ZlVHJhc2giOnRydWUsInJlc3VsdEZvcm1hdCI6WyJhbGwiXSwiZGVicmlkU2VydmljZXMiOltdLCJlbmFibGVUb3JyZW50IjpmYWxzZSwiZGVkdXBsaWNhdGVTdHJlYW1zIjpmYWxzZSwic2NyYXBlRGVicmlkQWNjb3VudFRvcnJlbnRzIjpmYWxzZSwiZGVicmlkU3RyZWFtUHJveHlQYXNzd29yZCI6IiIsImxhbmd1YWdlcyI6eyJyZXF1aXJlZCI6WyJlbiIsImVzIiwibGEiXSwiYWxsb3dlZCI6WyJlbiIsImVzIiwibGEiXSwiZXhjbHVkZSI6WyJlbiIsImVzIiwibGEiXSwicHJlZmVycmVkIjpbImxhIl19LCJyZXNvbHV0aW9ucyI6e30sIm9wdGlvbnMiOnsicmVtb3ZlX3JhbmtzX3VuZGVyIjotMTAwMDAwMDAwMDAsImFsbG93X2VuZ2xpc2hfaW5fbGFuZ3VhZ2VzIjpmYWxzZSwicmVtb3ZlX3Vua25vd25fbGFuZ3VhZ2VzIjpmYWxzZX19/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'netflix-catalog',
+    name: 'Netflix Catalog',
+    type: 'Catalogo',
+    description: 'Catálogo de títulos de Netflix.',
+    url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/bmZ4LGRucCxhbXAsYXRwLGhibTo6OjE3OTg4NjUwNDk0NjU6MDowOg%3D%3D/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
 ];
 
 const INITIAL_CATALOG = [
@@ -210,6 +414,61 @@ const INITIAL_CATALOG = [
     ],
   },
 ];
+
+function mergeByUrlOrId(savedList, defaultsList) {
+  const saved = Array.isArray(savedList) ? savedList : [];
+  const merged = [...saved];
+  const seenIds = new Set(saved.map((x) => String(x?.id || '').toLowerCase()));
+  const seenUrls = new Set(saved.map((x) => String(x?.url || '').toLowerCase().trim()));
+  for (const def of defaultsList) {
+    const idKey = String(def?.id || '').toLowerCase();
+    const urlKey = String(def?.url || '').toLowerCase().trim();
+    if (!seenIds.has(idKey) && !seenUrls.has(urlKey)) {
+      merged.push(def);
+      seenIds.add(idKey);
+      seenUrls.add(urlKey);
+    }
+  }
+  return merged;
+}
+
+function classifyLiveChannel(item) {
+  const blob = `${item?.title || ''} ${item?.genre || ''} ${item?.sourceName || ''}`.toUpperCase();
+  const playlistId = String(item?.sourceAddonId || '');
+
+  let country = 'Latino';
+  if (playlistId === 'iptv-pr' || /\bPR\b|PUERTO RICO|PRTV|WAPA|TELEMUNDO PR|WIPR|TELEONCE/.test(blob)) {
+    country = 'PR';
+  } else if (playlistId === 'iptv-us' || /\bUSA\b|\bUS\b|ABC |CBS |NBC |FOX |CNN|ESPN US|HBO/.test(blob)) {
+    country = 'US';
+  } else if (/\bSPA\b|ESPAÑA|SPAIN|ANTENA 3|TELECINCO|LA 1|MOVISTAR|TVE/.test(blob)) {
+    country = 'ES';
+  } else if (/\bMEX\b|MEXICO|MÉXICO|TELEVISA|AZTECA|CANAL 5/.test(blob)) {
+    country = 'MX';
+  } else if (/\bCOL\b|COLOMBIA|CARACOL|RCN/.test(blob)) {
+    country = 'CO';
+  } else if (/\bARG\b|ARGENTINA|TELEFE|TN |TYC/.test(blob)) {
+    country = 'AR';
+  } else if (/\bCHL\b|CHILE|CHV|MEGA|TVN/.test(blob)) {
+    country = 'CL';
+  }
+
+  let category = 'Entretenimiento';
+  if (playlistId === 'tecnotv-deportes' || /SPORT|DEPORT|ESPN|FOX SPORT|GOL|BEIN|UFC|NBA|NFL|FUTBOL|FÚTBOL|DAZN|DIRECTV SPORT/.test(blob)) {
+    category = 'Deportes';
+  } else if (playlistId === 'tecnotv-peliculas' || /MOVIE|PELI|CINE|HBO|TNT|CINEMAX|AMC|SONY|WARNER/.test(blob)) {
+    category = 'Peliculas';
+  } else if (/NEWS|NOTICI|24H|CNN|BBC|TELEMUNDO 47|FORO TV|AL ROJO VIVO/.test(blob)) {
+    category = 'Noticias';
+  } else if (/KIDS|INFANT|CARTOON|NICK|DISNEY|ANIME|TOON/.test(blob)) {
+    category = 'Infantil';
+  } else if (/MUSIC|MÚSICA|MTV|VH1|HTV|RADIO/.test(blob)) {
+    category = 'Musica';
+  }
+
+  const priority = country === 'PR' ? 0 : ['Latino', 'MX', 'CO', 'AR', 'CL', 'ES'].includes(country) ? 1 : 2;
+  return { country, category, priority };
+}
 
 function TvFocusable({
   children,
@@ -456,17 +715,11 @@ function parseM3uFallback(text, playlist, maxChannels = 1200) {
 
     if (/^https?:\/\//i.test(line)) {
       const meta = pendingMeta || { title: `Canal ${channels.length + 1}`, logo: '', group: playlist.name };
-      const upper = `${meta.title} ${meta.group}`.toUpperCase();
-      const priority = /PUERTO RICO|PRTV|WAPA|TELEMUNDO|WIPR/.test(upper)
-        ? 0
-        : /LATAM|LATINO|MEXICO|COLOMBIA|ARGENTINA|CHILE|SPAIN|ESPAÑA/.test(upper)
-        ? 1
-        : 2;
-
-      channels.push({
+      const baseChannel = {
         id: `m3u-${playlist.id}-${channels.length}`,
         rawId: `m3u-${channels.length}`,
         stremType: 'tv',
+        sourceAddonId: playlist.id,
         sourceName: playlist.name,
         title: meta.title,
         year: 'LIVE',
@@ -474,7 +727,6 @@ function parseM3uFallback(text, playlist, maxChannels = 1200) {
         rating: 'LIVE',
         duration: 'Directo',
         genre: meta.group || 'IPTV',
-        priority,
         color: '#082f49',
         accent: '#38bdf8',
         poster: meta.logo || '',
@@ -493,7 +745,9 @@ function parseM3uFallback(text, playlist, maxChannels = 1200) {
             isP2P: false,
           },
         ],
-      });
+      };
+      const cls = classifyLiveChannel(baseChannel);
+      channels.push({ ...baseChannel, ...cls });
       pendingMeta = null;
     }
   }
@@ -506,7 +760,11 @@ async function loadPlaylistSafe(playlist, lowEndMode) {
   try {
     const list = await fetchM3uChannels(playlist);
     if (Array.isArray(list) && list.length > 0) {
-      const capped = list.slice(0, cap);
+      const capped = list.slice(0, cap).map((ch) => ({
+        ...ch,
+        sourceAddonId: ch.sourceAddonId || playlist.id,
+        ...classifyLiveChannel({ ...ch, sourceAddonId: ch.sourceAddonId || playlist.id }),
+      }));
       return { items: capped, status: `${capped.length} canales` };
     }
   } catch {}
@@ -584,7 +842,9 @@ const PosterCard = React.memo(function PosterCard({
 
         {!lowEndMode && (
           <View style={styles.sourcePill}>
-            <Text style={styles.sourcePillText} numberOfLines={1}>{item.sourceName || item.type}</Text>
+            <Text style={styles.sourcePillText} numberOfLines={1}>
+              {item.type === 'TV en Vivo' && item.category ? `${item.country || 'TV'} • ${item.category}` : item.sourceName || item.type}
+            </Text>
           </View>
         )}
       </View>
@@ -724,7 +984,8 @@ export default function App() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   const [selectedType, setSelectedType] = useState('Todos');
-  const [liveFilter, setLiveFilter] = useState('Todos');
+  const [liveCountryFilter, setLiveCountryFilter] = useState('Todos');
+  const [liveCategoryFilter, setLiveCategoryFilter] = useState('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [manualMagnet, setManualMagnet] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
@@ -771,11 +1032,21 @@ export default function App() {
           AsyncStorage.getItem(DEVICE_MODE_KEY),
           AsyncStorage.getItem(LOW_END_KEY),
         ]);
-        if (a) { const p = JSON.parse(a); if (Array.isArray(p) && p.length > 0) setAddons(p); }
+        if (a) {
+          const parsed = JSON.parse(a);
+          setAddons(mergeByUrlOrId(parsed, INITIAL_ADDONS));
+        } else {
+          setAddons(INITIAL_ADDONS);
+        }
         if (l) setLibraryIds(JSON.parse(l));
         if (h) setHistory(JSON.parse(h));
         if (r) setRemoteCatalog(JSON.parse(r));
-        if (m) { const p = JSON.parse(m); if (Array.isArray(p) && p.length > 0) setM3uPlaylists(p); }
+        if (m) {
+          const parsedM3u = JSON.parse(m);
+          setM3uPlaylists(mergeByUrlOrId(parsedM3u, DEFAULT_M3U_PLAYLISTS));
+        } else {
+          setM3uPlaylists(DEFAULT_M3U_PLAYLISTS);
+        }
         if (b) setBridgeUrl(b);
         if (s) setLastSyncAt(Number(s) || 0);
         if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
@@ -897,7 +1168,7 @@ export default function App() {
                   }))
               : [];
 
-            results.push({
+            const itemBase = {
               id: uniqueId,
               rawId,
               stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
@@ -916,7 +1187,8 @@ export default function App() {
               backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
               description: m?.description || `Catalogo de ${addon.name}.`,
               streams: embeddedStreams,
-            });
+            };
+            results.push(isLive ? { ...itemBase, ...classifyLiveChannel(itemBase) } : itemBase);
           }
         }
       }
@@ -987,7 +1259,7 @@ export default function App() {
       setResolvedSubtitles([]);
       const baseStreams = Array.isArray(item.streams) ? [...item.streams] : [];
       const streamAddons = addons.filter((a) => a.enabled && (addonSupportsStreams(a) || a.url === item.sourceAddonUrl));
-      const subtitleAddons = lowEndMode ? [] : addons.filter((a) => addonSupportsSubtitles(a));
+      const subtitleAddons = lowEndMode ? [] : addons.filter((a) => a.enabled && addonSupportsSubtitles(a));
       const fetched = [];
 
       if (item.rawId) {
@@ -1109,22 +1381,24 @@ export default function App() {
   );
 
   const combinedCatalog = useMemo(() => {
-    const enabledIds = new Set(addons.filter((a) => a.enabled).map((a) => a.id));
     const map = new Map();
     remoteCatalog.forEach((item) => {
       if (!item?.id || map.has(item.id)) return;
-      if (item.sourceAddonId && !enabledIds.has(item.sourceAddonId)) return;
       map.set(item.id, item);
     });
     m3uChannels.forEach((ch) => { if (!ch?.id || map.has(ch.id)) return; map.set(ch.id, ch); });
     INITIAL_CATALOG.forEach((item) => { if (!map.has(item.id)) map.set(item.id, item); });
     return Array.from(map.values());
-  }, [remoteCatalog, m3uChannels, addons]);
+  }, [remoteCatalog, m3uChannels]);
 
   const moviesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'movie'), [combinedCatalog]);
   const seriesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'series'), [combinedCatalog]);
   const liveList = useMemo(
-    () => combinedCatalog.filter((i) => getItemKind(i) === 'tv').sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
+    () =>
+      combinedCatalog
+        .filter((i) => getItemKind(i) === 'tv')
+        .map((ch) => ({ ...ch, ...(ch.country && ch.category ? {} : classifyLiveChannel(ch)) }))
+        .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
     [combinedCatalog]
   );
 
@@ -1137,10 +1411,12 @@ export default function App() {
   }, [selectedItem, moviesList, lowEndMode]);
 
   const filteredLiveList = useMemo(() => {
-    if (liveFilter === 'PR') return liveList.filter((c) => c.priority === 0);
-    if (liveFilter === 'Latino') return liveList.filter((c) => c.priority <= 1);
-    return liveList;
-  }, [liveList, liveFilter]);
+    return liveList.filter((c) => {
+      const okCountry = liveCountryFilter === 'Todos' || c.country === liveCountryFilter;
+      const okCategory = liveCategoryFilter === 'Todos' || c.category === liveCategoryFilter;
+      return okCountry && okCategory;
+    });
+  }, [liveList, liveCountryFilter, liveCategoryFilter]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1436,14 +1712,38 @@ export default function App() {
 
       {activeTab === 'tv' && (
         <View style={styles.body}>
-          <View style={[styles.rowWrap, { paddingHorizontal: 14, marginBottom: 4 }]}>
-            {['Todos', 'PR', 'Latino'].map((f) => (
-              <TvFocusable key={f} style={[styles.chip, liveFilter === f && styles.chipActive]} onPress={() => setLiveFilter(f)}>
-                <Text style={[styles.chipText, liveFilter === f && styles.chipTextActive]}>{f}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
+            {LIVE_COUNTRY_FILTERS.map((f) => (
+              <TvFocusable
+                key={f.id}
+                style={[styles.chip, liveCountryFilter === f.id && styles.chipActive]}
+                onPress={() => setLiveCountryFilter(f.id)}
+              >
+                <Text style={[styles.chipText, liveCountryFilter === f.id && styles.chipTextActive]}>{f.label}</Text>
               </TvFocusable>
             ))}
-          </View>
-          <FlatList key={`${gridKey}-tv`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
+            {LIVE_GENRE_FILTERS.map((g) => (
+              <TvFocusable
+                key={g.id}
+                style={[styles.chip, styles.premierChip, liveCategoryFilter === g.id && styles.chipActive]}
+                onPress={() => setLiveCategoryFilter(g.id)}
+              >
+                <Text style={[styles.chipText, styles.premierChipText, liveCategoryFilter === g.id && styles.chipTextActive]}>{g.label}</Text>
+              </TvFocusable>
+            ))}
+          </ScrollView>
+          <FlatList
+            key={`${gridKey}-tv-${liveCountryFilter}-${liveCategoryFilter}`}
+            data={filteredLiveList}
+            numColumns={numCols}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.bodyContent}
+            columnWrapperStyle={styles.listRow}
+            removeClippedSubviews={!isTvMode}
+            renderItem={renderGridItem}
+          />
         </View>
       )}
 
@@ -1479,7 +1779,7 @@ export default function App() {
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.15.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.17.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
@@ -1806,7 +2106,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   bodyContent: { padding: 14, paddingBottom: 32 },
   listRow: { justifyContent: 'space-between' },
-  catFilterBar: { maxHeight: 48, marginTop: 6 },
+  catFilterBar: { maxHeight: 46, marginTop: 6 },
   catFilterContent: { paddingHorizontal: 14, alignItems: 'center' },
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
