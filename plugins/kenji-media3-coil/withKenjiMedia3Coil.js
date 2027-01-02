@@ -309,19 +309,27 @@ module.exports = function withKenjiMedia3Coil(config) {
 
   config = withMainApplication(config, (cfg) => {
     let contents = cfg.modResults.contents;
-    if (!contents.includes('com.kenjitv.nativeui.KenjiNativePackage')) {
-      if (/PackageList\(this\)\.packages\.apply\s*\{/.test(contents)) {
-        contents = contents.replace(
-          /PackageList\(this\)\.packages\.apply\s*\{/,
-          'PackageList(this).packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
-        );
-      } else if (/packages\.apply\s*\{/.test(contents)) {
-        contents = contents.replace(
-          /packages\.apply\s*\{/,
-          'packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
-        );
-      }
+    if (contents.includes('com.kenjitv.nativeui.KenjiNativePackage')) {
+      return cfg;
     }
+
+    if (/PackageList\(this\)\.packages\.apply\s*\{/.test(contents)) {
+      contents = contents.replace(
+        /PackageList\(this\)\.packages\.apply\s*\{/,
+        'PackageList(this).packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
+      );
+    } else if (/packages\.apply\s*\{/.test(contents)) {
+      contents = contents.replace(
+        /packages\.apply\s*\{/,
+        'packages.apply {\n              add(com.kenjitv.nativeui.KenjiNativePackage())'
+      );
+    } else if (/override fun getPackages\(\)[\s\S]*?return\s+packages/.test(contents)) {
+      contents = contents.replace(
+        /(override fun getPackages\(\)[\s\S]*?)(return\s+packages)/,
+        '$1packages.add(com.kenjitv.nativeui.KenjiNativePackage())\n              $2'
+      );
+    }
+
     cfg.modResults.contents = contents;
     return cfg;
   });
