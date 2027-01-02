@@ -1,881 +1,1924 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  SafeAreaView,
-  View,
-  Text,
-  FlatList,
-  Modal,
-  ScrollView,
   StyleSheet,
-  StatusBar,
+  Text,
+  View,
+  ScrollView,
+  FlatList,
+  TouchableOpacity,
   TextInput,
-  Alert,
-  Linking,
+  Modal,
+  Switch,
+  StatusBar,
+  SafeAreaView,
+  Platform,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import KenjiLogo from './KenjiLogo';
-import LiveTvSection from './LiveTvSection';
-import TvFocusable from './TvFocusable';
-import PlatformSelectorModal from './PlatformSelectorModal';
-import { getSavedPlatform, savePlatform } from './platformStorage';
+import KenjiVideoPlayer from './src/components/KenjiVideoPlayer';
+import { CoilPosterImage } from './src/components/Media3CoilNative';
+import { fetchM3uChannels } from './src/services/m3u';
 import {
-  DEFAULT_ADDONS,
-  loadSavedAddons,
-  saveAddonsList,
-  dedupeAndMergeAddons,
-  normalizeAddonUrl,
-  inferAddonName,
-  fetchAddonManifest,
-} from './addonsConfig';
+  getBaseUrl,
+  buildMagnetFromStream,
+  extractInfoHash,
+  buildBridgeStreamUrl,
+  buildStreamEndpoint,
+  buildSubtitlesEndpoint,
+  normalizePosterUrl,
+  detectAddonType,
+  addonSupportsStreams,
+  addonSupportsSubtitles,
+  buildCatalogEndpoint,
+  fetchJsonDetailed,
+  deduplicateAndSortStreams,
+} from './src/services/stremio';
 
-const THEME = {
-  bg: '#05060b',
-  surface: '#0d101b',
-  card: '#121626',
-  border: '#20273d',
-  crimson: '#e11d48',
-  cyan: '#38bdf8',
-  text: '#f8fafc',
-  muted: '#94a3b8',
-};
+const ADDONS_KEY = '@kenjitv_addons_v17';
+const LIBRARY_KEY = '@kenjitv_library_v17';
+const HISTORY_KEY = '@kenjitv_history_v17';
+const REMOTE_CATALOG_KEY = '@kenjitv_remote_catalog_v17';
+const M3U_URLS_KEY = '@kenjitv_m3u_urls_v15';
+const BRIDGE_URL_KEY = '@kenjitv_bridge_url_v11';
+const LAST_SYNC_KEY = '@kenjitv_last_sync_v7';
+const DEVICE_MODE_KEY = '@kenjitv_device_mode_v1';
+const LOW_END_KEY = '@kenjitv_low_end_mode_v1';
 
-const INITIAL_CATALOG = [
+const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
+const CATALOG_TYPES = ['Todos', 'Pelicula', 'Serie', 'TV en Vivo'];
+const ADDON_TYPES = ['Streams', 'Catalogo', 'Subtitulos', 'TV en Vivo'];
+const AVATAR_COLORS = ['#e11d48', '#0284c7', '#7c3aed', '#0d9488', '#d97706'];
+
+const DEFAULT_M3U_PLAYLISTS = [
   {
-    id: 'mov-1',
-    type: 'movie',
-    title: 'Horizon Protocol',
-    year: '2026',
-    rating: '8.7',
-    duration: '2h 08m',
-    genre: 'Ciencia Ficción',
-    country: 'Estados Unidos',
-    synopsis:
-      'Un equipo de rescate orbital intercepta una señal desde una estación abandonada antes de que colapse su órbita.',
-    cast: ['Mateo Vega', 'Clara Lind', 'Devon Brooks'],
-    similar: ['mov-2', 'ser-1'],
-    streamUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    id: 'iptv-latam',
+    name: 'IPTV-Org LATAM',
+    url: 'https://iptv-org.github.io/iptv/regions/latam.m3u',
+    enabled: true,
   },
+];
+
+const INITIAL_ADDONS = [
   {
-    id: 'mov-2',
-    type: 'movie',
-    title: 'Costa de Acero',
-    year: '2025',
-    rating: '8.2',
-    duration: '1h 54m',
-    genre: 'Acción',
-    country: 'Puerto Rico',
-    synopsis:
-      'Tras un apagón en el litoral, un ex piloto debe cruzar la isla para entregar suministros médicos críticos.',
-    cast: ['Rafael Colón', 'Valeria Ortiz', 'Luis Nieves'],
-    similar: ['mov-1', 'ser-2'],
-    streamUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-  },
-  {
-    id: 'ser-1',
-    type: 'series',
-    title: 'Red Fantasma',
-    year: '2026',
-    rating: '9.0',
-    genre: 'Thriller',
-    country: 'Estados Unidos',
-    synopsis:
-      'Analistas de ciberseguridad rastrean una transmisión clandestina que conecta satélites privados.',
-    cast: ['Elena Park', 'Noah Vance', 'Samir Haddad'],
-    similar: ['ser-2', 'mov-1'],
-    seasons: [
-      {
-        season: 1,
-        episodes: [
-          { id: 's1e1', title: 'E1 · Señal Cero', duration: '46m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-          { id: 's1e2', title: 'E2 · Eco en la Red', duration: '49m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-          { id: 's1e3', title: 'E3 · Punto Ciego', duration: '52m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-        ],
-      },
-      {
-        season: 2,
-        episodes: [
-          { id: 's2e1', title: 'E1 · Reinicio', duration: '51m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-          { id: 's2e2', title: 'E2 · Frecuencia Roja', duration: '48m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-        ],
-      },
+    id: 'cinemeta',
+    name: 'Cinemeta Catalog',
+    type: 'Catalogo',
+    description: 'Catalogo oficial de peliculas y series con posters y metadatos.',
+    url: 'https://v3-cinemeta.strem.io/manifest.json',
+    enabled: true,
+    version: '3.0.0',
+    resources: ['catalog', 'meta'],
+    catalogs: [
+      { type: 'movie', id: 'top' },
+      { type: 'series', id: 'top' },
     ],
   },
   {
-    id: 'ser-2',
-    type: 'series',
-    title: 'Crónicas del Caribe',
-    year: '2025',
-    rating: '8.6',
-    genre: 'Drama',
-    country: 'Latino / Español',
-    synopsis:
-      'Historias entrelazadas entre puertos, radios comunitarias y observatorios a lo largo del Caribe.',
-    cast: ['Camila Ruiz', 'Héctor Delgado', 'Sofía Méndez'],
-    similar: ['ser-1', 'mov-2'],
-    seasons: [
+    id: 'cyberflix',
+    name: 'Cyberflix Catalog',
+    type: 'Catalogo',
+    description: 'Catalogos amplios de peliculas y series por plataforma y genero.',
+    url: 'https://cyberflix.strem.fun/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'streaming-catalogs',
+    name: 'Streaming Catalogs',
+    type: 'Catalogo',
+    description: 'Catalogos de servicios de streaming.',
+    url: 'https://7a82163c306e-stremio-streaming-catalogs.baby-beamup.club/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'tmdb-catalog',
+    name: 'TMDB Catalog',
+    type: 'Catalogo',
+    description: 'Catalogo TMDB de estrenos, populares y series.',
+    url: 'https://94c8e0f71d-tmdb-catalog.strem.io/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['catalog'],
+    catalogs: [],
+  },
+  {
+    id: 'nuvehub-plus',
+    name: 'NuveHub Plus',
+    type: 'Streams',
+    description: 'Addon personalizado NuveHub Plus.',
+    url: 'https://plus.nuvehub.app/kG_GKyFSM4JkGSfrBlsl3c9Z0IwVbdF1K04QVsxcnvXx70UiQXfbheaDsmHPN6FF/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'addon-latam',
+    name: 'AddonLatam',
+    type: 'Streams',
+    description: 'Addon de contenido latino.',
+    url: 'https://addonlatam.duckdns.org/esV8YSx6tDqun9O6rP6D1UmZ/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'aiostreams',
+    name: 'AIOStreams',
+    type: 'Streams',
+    description: 'Agregador AIOStreams configurado.',
+    url: 'https://aiostreams-stable.forthewizards.uk/stremio/0ca31fd7-88c6-4e4d-888c-918d07be7825/eyJpIjoiUnprR3pjN1JQSlVLV2ZTZ3hwNDRXQT09IiwiZSI6IjY2cE80cDBUNnFzS3dlOXBQK1JTd1E9PSIsInQiOiJhIn0/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'torrentio-latam',
+    name: 'Torrentio ES/LAT',
+    type: 'Streams',
+    description: 'Proveedores en espanol y latino con filtro de calidad.',
+    url: 'https://torrentio.strem.fun/providers=ilcorsaronero,mejortorrent,wolfmax4k,cinecalidad,thepiratebay|language=spanish,latino|qualityfilter=threed,scr/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'peerflix',
+    name: 'Peerflix',
+    type: 'Streams',
+    description: 'Addon Peerflix codificado.',
+    url: 'https://addon.peerflix.mov/enc_BOBqVmCLWfMPIz0beJRV1D281eCdbjmLKeolWMzMmhSYl07-tWNwpa7tBeb915aMhzYnEhcxnDXB-kvM1HMffHOORVjFwdU3YNEqNI8zlwTj-08-r0MLQh6e6D2JM6QEUM5_jc-6BM-thp51GlDlcMs7zTDUv3VPG_tCLwpsA_ALMn-kPLLwH9hgAyWUBvvs4Enc1fi8jcCy8WvVNvzDmdwF-4tQkK3vPl-qgB_Xm5ZBTi-L3-awtueQcJzNDcM_Astru9WlIo_sgukZIrsxy8RQX7Uvm4glDShA/manifest.json',
+    enabled: true,
+    version: '1.0.0',
+    resources: ['stream'],
+    catalogs: [],
+  },
+  {
+    id: 'opensubs',
+    name: 'OpenSubtitles Pro',
+    type: 'Subtitulos',
+    description: 'Subtitulos en espanol, ingles y otros idiomas.',
+    url: 'https://opensubtitles-v3.strem.io/manifest.json',
+    enabled: true,
+    version: '3.1.0',
+    resources: ['subtitles'],
+    catalogs: [],
+  },
+];
+
+const INITIAL_CATALOG = [
+  {
+    id: 'local-1',
+    rawId: 'tt0816692',
+    stremType: 'movie',
+    sourceName: 'KenjiTV',
+    title: 'Horizonte Neon',
+    year: '2027',
+    type: 'Pelicula',
+    rating: '8.9',
+    duration: '2h 14m',
+    genre: 'Sci-Fi',
+    color: '#172554',
+    accent: '#e11d48',
+    poster: 'https://images.metahub.space/poster/medium/tt0816692/img',
+    backdrop: 'https://images.metahub.space/background/medium/tt0816692/img',
+    description:
+      'En una metropolis iluminada por neones, un piloto intercepta una senal orbital que altera el rumbo de la ciudad.',
+    streams: [
       {
-        season: 1,
-        episodes: [
-          { id: 'c1e1', title: 'E1 · Marea Alta', duration: '44m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-          { id: 'c1e2', title: 'E2 · Faro Encendido', duration: '47m', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-        ],
+        id: 's1',
+        addonId: 'torrentio-latam',
+        label: '4K HDR • Demo Directa',
+        size: 'Sample',
+        speed: 'Rapido',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+        isDirectHttp: true,
+        isBridge: false,
+        isP2P: false,
       },
     ],
   },
 ];
 
-export default function App() {
-  const [platform, setPlatform] = useState(null);
-  const [showPlatformModal, setShowPlatformModal] = useState(false);
-  const [activeTab, setActiveTab] = useState('live');
-  const [lowEndMode, setLowEndMode] = useState(true);
-  const [query, setQuery] = useState('');
-  const [selectedGenre, setSelectedGenre] = useState('Todos');
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [selectedSeason, setSelectedSeason] = useState(1);
-  const [playerModal, setPlayerModal] = useState(null);
-  const [addonUrl, setAddonUrl] = useState('');
-  const [addons, setAddons] = useState(DEFAULT_ADDONS);
-  const [addonStatus, setAddonStatus] = useState({});
-  const [checkingAddons, setCheckingAddons] = useState(false);
-  const [addonModalVisible, setAddonModalVisible] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      const savedPlatform = await getSavedPlatform();
-      if (savedPlatform) {
-        setPlatform(savedPlatform);
-      } else {
-        setShowPlatformModal(true);
-      }
-      const savedAddons = await loadSavedAddons();
-      setAddons(savedAddons);
-    })();
-  }, []);
-
-  const handleSelectPlatform = async (selected) => {
-    setPlatform(selected);
-    setShowPlatformModal(false);
-    await savePlatform(selected);
-  };
-
-  const isTvMode = platform === 'tv';
-  const activeAddonsCount = useMemo(
-    () => addons.filter((a) => a.enabled !== false).length,
-    [addons]
-  );
-
-  const genres = useMemo(() => {
-    const set = new Set(['Todos']);
-    INITIAL_CATALOG.forEach((item) => set.add(item.genre));
-    return Array.from(set);
-  }, []);
-
-  const filteredCatalog = useMemo(() => {
-    const targetType = activeTab === 'series' ? 'series' : 'movie';
-    const q = query.trim().toLowerCase();
-    return INITIAL_CATALOG.filter((item) => {
-      if (item.type !== targetType) return false;
-      if (selectedGenre !== 'Todos' && item.genre !== selectedGenre) return false;
-      if (q && !item.title.toLowerCase().includes(q) && !item.genre.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    });
-  }, [activeTab, query, selectedGenre]);
-
-  const openDetail = useCallback((item) => {
-    setSelectedItem(item);
-    setSelectedSeason(item.seasons?.[0]?.season || 1);
-  }, []);
-
-  const playStream = useCallback((url, title, subtitle = 'Stream') => {
-    if (!url) {
-      Alert.alert('Sin enlace', 'Este elemento no tiene una URL de reproducción disponible.');
-      return;
-    }
-    setPlayerModal({ title, subtitle, url });
-  }, []);
-
-  const handleAddAddon = async () => {
-    const clean = normalizeAddonUrl(addonUrl);
-    if (!clean.startsWith('http')) {
-      Alert.alert('URL inválida', 'Ingresa un enlace válido de manifest.json.');
-      return;
-    }
-    const merged = dedupeAndMergeAddons([
-      ...addons,
-      { id: `addon-${Date.now()}`, name: inferAddonName(clean), url: clean, enabled: true },
-    ]);
-    const saved = await saveAddonsList(merged);
-    setAddons(saved);
-    setAddonUrl('');
-    Alert.alert('Addon listo', 'Se añadió o actualizó sin duplicados.');
-  };
-
-  const handleToggleAddon = async (url) => {
-    const updated = addons.map((a) =>
-      a.url === url ? { ...a, enabled: a.enabled === false ? true : false } : a
-    );
-    const saved = await saveAddonsList(updated);
-    setAddons(saved);
-  };
-
-  const handleResetDefaultAddons = async () => {
-    const saved = await saveAddonsList(DEFAULT_ADDONS);
-    setAddons(saved);
-    Alert.alert('Restaurado', 'Se cargaron los 12 addons base sin duplicados.');
-  };
-
-  const handleVerifyAddons = async () => {
-    setCheckingAddons(true);
-    const nextStatus = {};
-    await Promise.allSettled(
-      addons.map(async (addon) => {
-        const res = await fetchAddonManifest(addon.url);
-        nextStatus[addon.url] = res;
-      })
-    );
-    setAddonStatus(nextStatus);
-    setCheckingAddons(false);
-  };
-
-  const similarItems = useMemo(() => {
-    if (!selectedItem?.similar) return [];
-    return INITIAL_CATALOG.filter((entry) => selectedItem.similar.includes(entry.id));
-  }, [selectedItem]);
-
-  const currentSeasonObj = useMemo(() => {
-    if (!selectedItem?.seasons) return null;
-    return (
-      selectedItem.seasons.find((s) => s.season === selectedSeason) ||
-      selectedItem.seasons[0]
-    );
-  }, [selectedItem, selectedSeason]);
-
-  const numColumns = isTvMode ? 3 : 2;
-
-  const renderCatalogCard = ({ item }) => (
-    <TvFocusable
-      isTvMode={isTvMode}
-      style={[styles.card, isTvMode && styles.cardTv]}
-      focusedStyle={styles.cardFocused}
-      onPress={() => openDetail(item)}
-    >
-      <View style={styles.posterBox}>
-        <Text style={styles.posterTag}>{item.type === 'series' ? 'SERIE' : 'PELI'}</Text>
-        <Text style={styles.posterRating}>★ {item.rating}</Text>
-      </View>
-      <Text style={styles.cardTitle} numberOfLines={1}>
-        {item.title}
-      </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {item.year} • {item.genre}
-      </Text>
-    </TvFocusable>
-  );
+function TvFocusable({
+  children,
+  style,
+  focusedStyle,
+  onPress,
+  onLongPress,
+  hasTVPreferredFocus = false,
+  disabled = false,
+  activeOpacity = 0.88,
+}) {
+  const [focused, setFocused] = useState(false);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={THEME.bg} />
+    <TouchableOpacity
+      activeOpacity={activeOpacity}
+      disabled={disabled}
+      hasTVPreferredFocus={hasTVPreferredFocus}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[style, focused && styles.tvFocusedBase, focused && focusedStyle]}
+    >
+      {children}
+    </TouchableOpacity>
+  );
+}
 
-      <PlatformSelectorModal
-        visible={showPlatformModal}
-        onSelectPlatform={handleSelectPlatform}
-      />
+function normalizeAddonManifestUrl(rawUrl) {
+  let url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.toLowerCase().startsWith('stremio://')) {
+    url = 'https://' + url.slice('stremio://'.length);
+  }
+  url = url.replace(/\/+$/, '');
+  if (!/\/manifest\.json(\?|$)/i.test(url) && !url.includes('?')) {
+    url = `${url}/manifest.json`;
+  }
+  return url;
+}
 
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <KenjiLogo size={lowEndMode ? 36 : 44} />
-          <View style={{ marginLeft: 10 }}>
-            <Text style={styles.brandTitle}>KenjiTV</Text>
-            <Text style={styles.brandSub}>
-              {isTvMode ? 'Android TV' : 'Celular'} • {lowEndMode ? 'Low End' : 'HD'}
-            </Text>
+function getItemKind(item) {
+  const st = String(item?.stremType || '').toLowerCase();
+  const tp = String(item?.type || '').toLowerCase();
+  if (st === 'tv' || st === 'channel' || st === 'live' || tp === 'tv en vivo') return 'tv';
+  if (st === 'series' || st === 'anime' || st === 'show' || tp === 'serie') return 'series';
+  return 'movie';
+}
+
+function parseYearNumber(item) {
+  const match = String(item?.year || '').match(/\b(19|20)\d{2}\b/);
+  return match ? Number(match[0]) : 0;
+}
+
+function normalizeGenreLabel(item) {
+  const raw = String(item?.genre || '').trim();
+  if (!raw) return item?.sourceName || 'General';
+  return raw
+    .replace(/\bsci-?fi\b/i, 'Sci-Fi')
+    .replace(/\baction\b/i, 'Accion')
+    .replace(/\baccion\b/i, 'Accion')
+    .replace(/\bcomedy\b/i, 'Comedia')
+    .replace(/\bcomedia\b/i, 'Comedia')
+    .replace(/\bhorror\b/i, 'Terror')
+    .replace(/\bterror\b/i, 'Terror')
+    .replace(/\banimation\b/i, 'Animacion')
+    .replace(/\banimacion\b/i, 'Animacion')
+    .replace(/\bthriller\b/i, 'Suspenso')
+    .replace(/\bdrama\b/i, 'Drama')
+    .replace(/\badventure\b/i, 'Aventura');
+}
+
+function buildCategorySections(items, lowEndMode = false, currentYear = 2027) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const sortedByYear = [...items].sort((a, b) => parseYearNumber(b) - parseYearNumber(a));
+  const recentCutoff = currentYear - 1;
+  const estrenos = sortedByYear.filter((item) => parseYearNumber(item) >= recentCutoff);
+  const estrenoItems = (estrenos.length > 0 ? estrenos : sortedByYear).slice(0, lowEndMode ? 12 : 36);
+
+  const byGenre = new Map();
+  for (const item of sortedByYear) {
+    const genre = normalizeGenreLabel(item);
+    if (!byGenre.has(genre)) byGenre.set(genre, []);
+    const bucket = byGenre.get(genre);
+    if (bucket.length < (lowEndMode ? 12 : 40)) bucket.push(item);
+  }
+
+  const genreSections = Array.from(byGenre.entries())
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, lowEndMode ? 6 : 14)
+    .map(([title, data]) => ({ key: `cat-${title}`, title, data, isPremier: false }));
+
+  return [{ key: 'estrenos', title: 'Estrenos', data: estrenoItems, isPremier: true }, ...genreSections];
+}
+
+function buildFallbackEpisodes(seasonNum = 1, count = 12) {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `s${seasonNum}-e${idx + 1}`,
+    season: seasonNum,
+    episode: idx + 1,
+    title: `Episode ${idx + 1}`,
+    released: '',
+    overview: 'Selecciona este episodio para buscar enlaces disponibles.',
+    thumbnail: '',
+  }));
+}
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'KT';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+async function fetchSeriesMetaVideos(rawId, fallbackPoster = '', sourceAddonUrl = '') {
+  if (!rawId) {
+    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
+  }
+  const candidateUrls = [];
+  if (sourceAddonUrl) {
+    const base = getBaseUrl(sourceAddonUrl);
+    if (base) candidateUrls.push(`${base}/meta/series/${encodeURIComponent(rawId)}.json`);
+  }
+  if (rawId.startsWith('tt')) {
+    candidateUrls.push(`https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(rawId)}.json`);
+  }
+  if (candidateUrls.length === 0) {
+    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
+  }
+
+  let videos = [];
+  for (const url of candidateUrls) {
+    const res = await fetchJsonDetailed(url, 6500);
+    const list = Array.isArray(res?.data?.meta?.videos) ? res.data.meta.videos : [];
+    if (list.length > 0) {
+      videos = list;
+      break;
+    }
+  }
+  if (videos.length === 0) {
+    return { seasons: [1], episodesBySeason: { 1: buildFallbackEpisodes(1) } };
+  }
+
+  const map = new Map();
+  for (const v of videos) {
+    const sNum = Number(v?.season ?? 1);
+    const eNum = Number(v?.episode ?? 1);
+    if (!Number.isFinite(sNum) || !Number.isFinite(eNum) || eNum <= 0) continue;
+    if (!map.has(sNum)) map.set(sNum, []);
+    map.get(sNum).push({
+      id: v?.id || `${rawId}:${sNum}:${eNum}`,
+      season: sNum,
+      episode: eNum,
+      title: v?.name || v?.title || `Episode ${eNum}`,
+      released: String(v?.released || '').slice(0, 10),
+      overview: v?.overview || v?.description || '',
+      thumbnail: v?.thumbnail || fallbackPoster || '',
+    });
+  }
+
+  const seasons = Array.from(map.keys()).sort((a, b) => a - b);
+  const episodesBySeason = {};
+  for (const s of seasons) {
+    episodesBySeason[s] = map.get(s).sort((a, b) => a.episode - b.episode);
+  }
+  return {
+    seasons: seasons.length > 0 ? seasons : [1],
+    episodesBySeason: seasons.length > 0 ? episodesBySeason : { 1: buildFallbackEpisodes(1) },
+  };
+}
+
+async function fetchMovieMetaDetails(rawId, fallbackItem) {
+  const empty = {
+    runtime: fallbackItem?.duration || '2h 00m',
+    genres: [normalizeGenreLabel(fallbackItem)],
+    cast: [],
+    description: fallbackItem?.description || '',
+    backdrop: fallbackItem?.backdrop || '',
+  };
+  if (!rawId || !rawId.startsWith('tt')) return empty;
+
+  const url = `https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(rawId)}.json`;
+  const res = await fetchJsonDetailed(url, 6500);
+  const meta = res?.data?.meta;
+  if (!meta) return empty;
+
+  const rawCast = Array.isArray(meta.cast) ? meta.cast : [];
+  const cast = rawCast.slice(0, 8).map((person, idx) => {
+    const name = typeof person === 'string' ? person : person?.name || `Actor ${idx + 1}`;
+    return {
+      id: `cast-${idx}`,
+      name,
+      initials: getInitials(name),
+      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+    };
+  });
+
+  const genres =
+    Array.isArray(meta.genres) && meta.genres.length > 0
+      ? meta.genres.slice(0, 4).map((g) => normalizeGenreLabel({ genre: g }))
+      : empty.genres;
+
+  return {
+    runtime: meta.runtime || empty.runtime,
+    genres,
+    cast,
+    description: meta.description || empty.description,
+    backdrop: normalizePosterUrl(meta.background || meta.backdrop, rawId, true) || empty.backdrop,
+  };
+}
+
+async function runInBatches(items, batchSize, worker) {
+  const results = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    const chunk = items.slice(i, i + batchSize);
+    const chunkRes = await Promise.all(chunk.map(worker));
+    results.push(...chunkRes);
+  }
+  return results;
+}
+
+function parseM3uFallback(text, playlist, maxChannels = 1200) {
+  const lines = String(text || '').split(/\r?\n/);
+  const channels = [];
+  let pendingMeta = null;
+
+  for (let i = 0; i < lines.length && channels.length < maxChannels; i += 1) {
+    const line = lines[i].trim();
+    if (!line) continue;
+
+    if (line.startsWith('#EXTINF')) {
+      const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
+      const groupMatch = line.match(/group-title="([^"]+)"/i);
+      const commaIdx = line.lastIndexOf(',');
+      const title = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : `Canal ${channels.length + 1}`;
+      pendingMeta = {
+        title: title || `Canal ${channels.length + 1}`,
+        logo: logoMatch ? logoMatch[1] : '',
+        group: groupMatch ? groupMatch[1] : playlist.name,
+      };
+      continue;
+    }
+
+    if (/^https?:\/\//i.test(line)) {
+      const meta = pendingMeta || { title: `Canal ${channels.length + 1}`, logo: '', group: playlist.name };
+      const upper = `${meta.title} ${meta.group}`.toUpperCase();
+      const priority = /PUERTO RICO|PRTV|WAPA|TELEMUNDO|WIPR/.test(upper)
+        ? 0
+        : /LATAM|LATINO|MEXICO|COLOMBIA|ARGENTINA|CHILE|SPAIN|ESPAÑA/.test(upper)
+        ? 1
+        : 2;
+
+      channels.push({
+        id: `m3u-${playlist.id}-${channels.length}`,
+        rawId: `m3u-${channels.length}`,
+        stremType: 'tv',
+        sourceName: playlist.name,
+        title: meta.title,
+        year: 'LIVE',
+        type: 'TV en Vivo',
+        rating: 'LIVE',
+        duration: 'Directo',
+        genre: meta.group || 'IPTV',
+        priority,
+        color: '#082f49',
+        accent: '#38bdf8',
+        poster: meta.logo || '',
+        backdrop: meta.logo || '',
+        description: `Canal IPTV de ${playlist.name}.`,
+        streams: [
+          {
+            id: `m3u-s-${playlist.id}-${channels.length}`,
+            addonId: playlist.id,
+            label: `${playlist.name} • Directo`,
+            size: 'HLS/M3U',
+            speed: playlist.name,
+            url: line,
+            isDirectHttp: true,
+            isBridge: false,
+            isP2P: false,
+          },
+        ],
+      });
+      pendingMeta = null;
+    }
+  }
+
+  return channels;
+}
+
+async function loadPlaylistSafe(playlist, lowEndMode) {
+  const cap = lowEndMode ? 250 : 1200;
+  try {
+    const list = await fetchM3uChannels(playlist);
+    if (Array.isArray(list) && list.length > 0) {
+      const capped = list.slice(0, cap);
+      return { items: capped, status: `${capped.length} canales` };
+    }
+  } catch {}
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), lowEndMode ? 7000 : 10000);
+    const res = await fetch(playlist.url, { signal: controller.signal, headers: { Accept: '*/*' } });
+    clearTimeout(timer);
+    if (!res.ok) return { items: [], status: `HTTP ${res.status}` };
+    const text = await res.text();
+    const parsed = parseM3uFallback(text, playlist, cap);
+    return { items: parsed, status: parsed.length > 0 ? `${parsed.length} canales` : 'Vacía' };
+  } catch {
+    return { items: [], status: 'Sin conexión' };
+  }
+}
+
+const PosterCard = React.memo(function PosterCard({
+  item,
+  onPress,
+  onToggleLib,
+  inLib,
+  compact = false,
+  isTvMode = false,
+  lowEndMode = false,
+  showEstrenoBadge = false,
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showImage = Boolean(item.poster) && !imgFailed;
+
+  return (
+    <TvFocusable
+      style={[
+        compact ? styles.railCard : isTvMode ? styles.tvGridCard : styles.gridCard,
+        { borderColor: showEstrenoBadge ? '#38bdf866' : (item.accent || '#e11d48') + '44' },
+        lowEndMode && { elevation: 0, shadowOpacity: 0 },
+      ]}
+      focusedStyle={{ borderColor: '#38bdf8' }}
+      onPress={() => onPress?.(item)}
+    >
+      <View
+        style={[
+          styles.posterBox,
+          isTvMode && styles.tvPosterBox,
+          lowEndMode && styles.lowEndPosterBox,
+          { backgroundColor: item.color || '#111827' },
+        ]}
+      >
+        {showImage ? (
+          <CoilPosterImage uri={item.poster} style={styles.fillImg} resizeMode="cover" onError={() => setImgFailed(true)} />
+        ) : (
+          <View style={styles.posterPlaceholder}>
+            <Ionicons name="tv-outline" size={24} color="#e2e8f0" />
+            <Text style={styles.placeholderTitle} numberOfLines={2}>{item.title}</Text>
           </View>
+        )}
+
+        <View style={styles.ratingPill}>
+          <Ionicons
+            name={showEstrenoBadge ? 'sparkles' : item.type === 'TV en Vivo' ? 'radio' : 'star'}
+            size={11}
+            color={showEstrenoBadge || item.type === 'TV en Vivo' ? '#38bdf8' : '#facc15'}
+          />
+          <Text style={[styles.ratingText, (showEstrenoBadge || item.type === 'TV en Vivo') && { color: '#7dd3fc' }]}>
+            {showEstrenoBadge ? 'ESTRENO' : item.rating}
+          </Text>
         </View>
 
-        <View style={styles.headerActions}>
-          <TvFocusable
-            isTvMode={isTvMode}
-            style={styles.pillBtn}
-            focusedStyle={styles.pillFocused}
-            onPress={() => setShowPlatformModal(true)}
-          >
-            <Text style={styles.pillText}>{isTvMode ? 'TV' : 'MÓVIL'}</Text>
-          </TvFocusable>
+        {onToggleLib && (
+          <TouchableOpacity style={styles.favBtn} onPress={() => onToggleLib(item.id)}>
+            <Ionicons name={inLib ? 'heart' : 'heart-outline'} size={15} color={inLib ? '#f43f5e' : '#fff'} />
+          </TouchableOpacity>
+        )}
 
-          <TvFocusable
-            isTvMode={isTvMode}
-            style={[styles.pillBtn, lowEndMode && styles.pillBtnCyan]}
-            focusedStyle={styles.pillFocused}
-            onPress={() => setLowEndMode((prev) => !prev)}
-          >
-            <Text style={[styles.pillText, lowEndMode && styles.pillTextDark]}>
-              {lowEndMode ? 'LOW END' : 'STD'}
-            </Text>
-          </TvFocusable>
-
-          <TvFocusable
-            isTvMode={isTvMode}
-            style={styles.pillBtn}
-            focusedStyle={styles.pillFocused}
-            onPress={() => setAddonModalVisible(true)}
-          >
-            <Text style={styles.pillText}>Addons ({activeAddonsCount})</Text>
-          </TvFocusable>
-        </View>
+        {!lowEndMode && (
+          <View style={styles.sourcePill}>
+            <Text style={styles.sourcePillText} numberOfLines={1}>{item.sourceName || item.type}</Text>
+          </View>
+        )}
       </View>
 
-      <View style={styles.tabs}>
-        {[
-          { key: 'live', label: 'TV en Vivo' },
-          { key: 'movies', label: 'Películas' },
-          { key: 'series', label: 'Series' },
-        ].map((tab) => {
-          const active = activeTab === tab.key;
+      <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
+      <Text style={styles.cardMeta} numberOfLines={1}>{item.year} • {normalizeGenreLabel(item)}</Text>
+    </TvFocusable>
+  );
+});
+
+const CategoryHubSection = React.memo(function CategoryHubSection({
+  items,
+  selectedCategory,
+  onSelectCategory,
+  isTvMode,
+  lowEndMode,
+  libraryIds,
+  onPressItem,
+  onToggleLib,
+  renderGridItem,
+  gridKey,
+  numCols,
+  emptyLabel,
+}) {
+  const sections = useMemo(() => buildCategorySections(items, lowEndMode), [items, lowEndMode]);
+  const activeSection = useMemo(() => sections.find((s) => s.key === selectedCategory) || null, [sections, selectedCategory]);
+
+  if (items.length === 0) {
+    return (
+      <View style={styles.emptyHub}>
+        <Text style={styles.emptyText}>{emptyLabel}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.body}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catFilterBar} contentContainerStyle={styles.catFilterContent}>
+        <TvFocusable style={[styles.chip, !selectedCategory && styles.chipActive]} onPress={() => onSelectCategory(null)}>
+          <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>Todas ({sections.length})</Text>
+        </TvFocusable>
+        {sections.map((sec) => {
+          const active = selectedCategory === sec.key;
           return (
             <TvFocusable
-              key={tab.key}
-              isTvMode={isTvMode}
-              hasTVPreferredFocus={tab.key === 'live'}
-              style={[styles.tab, active && styles.tabActive]}
-              focusedStyle={styles.tabFocused}
-              onPress={() => setActiveTab(tab.key)}
+              key={sec.key}
+              style={[styles.chip, sec.isPremier && styles.premierChip, active && styles.chipActive]}
+              onPress={() => onSelectCategory(sec.key)}
             >
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                {tab.label}
+              <Text style={[styles.chipText, sec.isPremier && styles.premierChipText, active && styles.chipTextActive]}>
+                {sec.title} ({sec.data.length})
               </Text>
             </TvFocusable>
           );
         })}
-      </View>
+      </ScrollView>
 
-      {activeTab === 'live' ? (
-        <LiveTvSection
-          lowEndMode={lowEndMode}
-          isTvMode={isTvMode}
-          onPlayChannel={(channel) =>
-            playStream(channel.url, channel.name, `${channel.country} • ${channel.category}`)
-          }
+      {activeSection ? (
+        <FlatList
+          key={`${gridKey}-${activeSection.key}`}
+          data={activeSection.data}
+          numColumns={numCols}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.bodyContent}
+          columnWrapperStyle={styles.listRow}
+          removeClippedSubviews={!isTvMode}
+          initialNumToRender={numCols * 3}
+          maxToRenderPerBatch={numCols * 3}
+          windowSize={5}
+          renderItem={renderGridItem}
         />
       ) : (
-        <View style={styles.catalogWrap}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={
-              activeTab === 'series' ? 'Buscar serie...' : 'Buscar película...'
-            }
-            placeholderTextColor={THEME.muted}
-            style={styles.searchInput}
-          />
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} removeClippedSubviews={!isTvMode}>
+          {sections.map((sec) => (
+            <View key={sec.key} style={styles.railSection}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionTitleWrap}>
+                  {sec.isPremier && <Ionicons name="sparkles" size={16} color="#38bdf8" />}
+                  <Text style={[styles.railTitle, sec.isPremier && styles.premierTitle]}>
+                    {sec.title} ({sec.data.length})
+                  </Text>
+                </View>
+                <TvFocusable onPress={() => onSelectCategory(sec.key)}>
+                  <Text style={styles.seeAllText}>Ver todo</Text>
+                </TvFocusable>
+              </View>
+              <FlatList
+                horizontal
+                data={sec.data}
+                keyExtractor={(item) => `${sec.key}-${item.id}`}
+                showsHorizontalScrollIndicator={false}
+                removeClippedSubviews={!isTvMode}
+                initialNumToRender={5}
+                maxToRenderPerBatch={5}
+                windowSize={3}
+                renderItem={({ item }) => (
+                  <PosterCard
+                    item={item}
+                    compact
+                    isTvMode={isTvMode}
+                    lowEndMode={lowEndMode}
+                    showEstrenoBadge={sec.isPremier}
+                    inLib={libraryIds.includes(item.id)}
+                    onPress={onPressItem}
+                    onToggleLib={onToggleLib}
+                  />
+                )}
+              />
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+});
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.genreRow}
-          >
-            {genres.map((g) => {
-              const active = selectedGenre === g;
+export default function App() {
+  const [deviceMode, setDeviceMode] = useState(null);
+  const [lowEndMode, setLowEndMode] = useState(false);
+  const isTvMode = deviceMode === 'tv';
+
+  const [activeTab, setActiveTab] = useState('inicio');
+  const [selectedMovieCategory, setSelectedMovieCategory] = useState(null);
+  const [selectedSeriesCategory, setSelectedSeriesCategory] = useState(null);
+  const [addons, setAddons] = useState(INITIAL_ADDONS);
+  const [addonStatusMap, setAddonStatusMap] = useState({});
+  const [m3uPlaylists, setM3uPlaylists] = useState(DEFAULT_M3U_PLAYLISTS);
+  const [m3uStatusMap, setM3uStatusMap] = useState({});
+  const [bridgeUrl, setBridgeUrl] = useState('');
+  const [m3uChannels, setM3uChannels] = useState([]);
+  const [libraryIds, setLibraryIds] = useState(['local-1']);
+  const [history, setHistory] = useState([]);
+  const [remoteCatalog, setRemoteCatalog] = useState([]);
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
+  const [lastSyncAt, setLastSyncAt] = useState(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const [selectedType, setSelectedType] = useState('Todos');
+  const [liveFilter, setLiveFilter] = useState('Todos');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [manualMagnet, setManualMagnet] = useState('');
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [season, setSeason] = useState(1);
+  const [episode, setEpisode] = useState(1);
+  const [seriesSeasons, setSeriesSeasons] = useState([1]);
+  const [episodesBySeason, setEpisodesBySeason] = useState({ 1: buildFallbackEpisodes(1) });
+  const [movieMeta, setMovieMeta] = useState(null);
+  const [expandedPlot, setExpandedPlot] = useState(false);
+  const [isLoadingMeta, setIsLoadingMeta] = useState(false);
+  const [resolvedStreams, setResolvedStreams] = useState([]);
+  const [resolvedSubtitles, setResolvedSubtitles] = useState([]);
+  const [streamStatusNote, setStreamStatusNote] = useState('');
+  const [isLoadingStreams, setIsLoadingStreams] = useState(false);
+  const [playerStream, setPlayerStream] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [heroFailed, setHeroFailed] = useState(false);
+
+  const [addonUrl, setAddonUrl] = useState('');
+  const [addonName, setAddonName] = useState('');
+  const [addonType, setAddonType] = useState('Catalogo');
+  const [m3uUrl, setM3uUrl] = useState('');
+  const [m3uName, setM3uName] = useState('');
+  const [isInstalling, setIsInstalling] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [urlError, setUrlError] = useState('');
+  const [urlSuccess, setUrlSuccess] = useState('');
+
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
+
+  useEffect(() => {
+    const hydrate = async () => {
+      try {
+        const [a, l, h, r, m, b, s, dm, le] = await Promise.all([
+          AsyncStorage.getItem(ADDONS_KEY),
+          AsyncStorage.getItem(LIBRARY_KEY),
+          AsyncStorage.getItem(HISTORY_KEY),
+          AsyncStorage.getItem(REMOTE_CATALOG_KEY),
+          AsyncStorage.getItem(M3U_URLS_KEY),
+          AsyncStorage.getItem(BRIDGE_URL_KEY),
+          AsyncStorage.getItem(LAST_SYNC_KEY),
+          AsyncStorage.getItem(DEVICE_MODE_KEY),
+          AsyncStorage.getItem(LOW_END_KEY),
+        ]);
+        if (a) { const p = JSON.parse(a); if (Array.isArray(p) && p.length > 0) setAddons(p); }
+        if (l) setLibraryIds(JSON.parse(l));
+        if (h) setHistory(JSON.parse(h));
+        if (r) setRemoteCatalog(JSON.parse(r));
+        if (m) { const p = JSON.parse(m); if (Array.isArray(p) && p.length > 0) setM3uPlaylists(p); }
+        if (b) setBridgeUrl(b);
+        if (s) setLastSyncAt(Number(s) || 0);
+        if (dm === 'phone' || dm === 'tv') setDeviceMode(dm);
+        if (le === 'true') setLowEndMode(true);
+      } catch {} finally { setIsLoaded(true); }
+    };
+    hydrate();
+  }, []);
+
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(ADDONS_KEY, JSON.stringify(addons)).catch(() => {}); }, [addons, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(M3U_URLS_KEY, JSON.stringify(m3uPlaylists)).catch(() => {}); }, [m3uPlaylists, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(BRIDGE_URL_KEY, bridgeUrl).catch(() => {}); }, [bridgeUrl, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(LIBRARY_KEY, JSON.stringify(libraryIds)).catch(() => {}); }, [libraryIds, isLoaded]);
+  useEffect(() => { if (isLoaded) AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history)).catch(() => {}); }, [history, isLoaded]);
+  useEffect(() => {
+    if (!isLoaded) return;
+    const cap = lowEndMode ? 400 : 1800;
+    AsyncStorage.setItem(REMOTE_CATALOG_KEY, JSON.stringify(remoteCatalog.slice(0, cap))).catch(() => {});
+  }, [remoteCatalog, isLoaded, lowEndMode]);
+
+  useEffect(() => {
+    if (!isLoaded || !deviceMode) return;
+    let mounted = true;
+    const syncOrientation = async () => {
+      try {
+        const ScreenOrientation = require('expo-screen-orientation');
+        if (!mounted) return;
+        if (playerStream || isTvMode) {
+          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+        } else {
+          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+        }
+      } catch {}
+    };
+    syncOrientation();
+    return () => { mounted = false; };
+  }, [playerStream, isTvMode, isLoaded, deviceMode]);
+
+  const showToast = useCallback((msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2400);
+  }, []);
+
+  const selectDeviceMode = async (mode) => {
+    setDeviceMode(mode);
+    try { await AsyncStorage.setItem(DEVICE_MODE_KEY, mode); } catch {}
+    showToast(mode === 'tv' ? 'Modo Android TV guardado' : 'Modo Celular guardado');
+  };
+
+  const toggleLowEndMode = async (val) => {
+    setLowEndMode(val);
+    try { await AsyncStorage.setItem(LOW_END_KEY, String(val)); } catch {}
+    showToast(val ? 'Modo ahorro (gama baja) activado' : 'Modo estándar activado');
+  };
+
+  const activeAddonsCount = useMemo(() => addons.filter((a) => a.enabled).length, [addons]);
+
+  const fetchAddonCatalogWithStatus = useCallback(
+    async (addon, queryText = '') => {
+      const baseUrl = getBaseUrl(addon.url);
+      if (!baseUrl) return { items: [], status: 'URL inválida' };
+
+      const manifestRes = await fetchJsonDetailed(addon.url, lowEndMode ? 5500 : 8000);
+      const manifest = manifestRes.ok ? manifestRes.data : null;
+      const catalogs = (Array.isArray(manifest?.catalogs) && manifest.catalogs.length > 0 ? manifest.catalogs : addon.catalogs) || [];
+      if (catalogs.length === 0) return { items: [], status: manifestRes.ok ? 'Sin catálogo' : manifestRes.status || 'Error' };
+
+      const results = [];
+      const seen = new Set();
+      const maxCatalogs = lowEndMode ? 4 : 20;
+      const maxPerPage = lowEndMode ? 25 : 100;
+      let okCount = 0;
+
+      for (const cat of catalogs.slice(0, maxCatalogs)) {
+        if (!cat?.type || !cat?.id) continue;
+        const baseEndpoint = buildCatalogEndpoint(addon.url, cat, queryText);
+        if (!baseEndpoint) continue;
+
+        const candidateUrls = [baseEndpoint];
+        if (!queryText && !lowEndMode && Array.isArray(cat.extra) && cat.extra.some((e) => e?.name === 'skip')) {
+          candidateUrls.push(baseEndpoint.replace(/\.json(\?|$)/, '/skip=100.json$1'));
+        }
+
+        for (const endpoint of candidateUrls) {
+          const catRes = await fetchJsonDetailed(endpoint, lowEndMode ? 6000 : 8500);
+          if (!catRes.ok) continue;
+          okCount += 1;
+
+          const metas = (Array.isArray(catRes.data?.metas) && catRes.data.metas) || (Array.isArray(catRes.data?.items) && catRes.data.items) || [];
+          if (metas.length === 0) break;
+
+          for (let i = 0; i < Math.min(metas.length, maxPerPage); i += 1) {
+            const m = metas[i];
+            const rawId = String(m?.id || m?.imdb_id || `${cat.id}-${i}`);
+            const uniqueId = `${addon.id}:${cat.type}:${rawId}`;
+            if (seen.has(uniqueId)) continue;
+            seen.add(uniqueId);
+
+            const rawType = String(m?.type || cat.type || '').toLowerCase();
+            const isSeries = rawType === 'series' || rawType === 'anime' || rawType === 'show';
+            const isLive = rawType === 'tv' || rawType === 'channel' || rawType === 'live';
+
+            const embeddedStreams = Array.isArray(m?.streams)
+              ? m.streams
+                  .filter((s) => s?.url || s?.externalUrl || s?.ytId || s?.infoHash)
+                  .map((s, idx) => ({
+                    id: `cat-${addon.id}-${i}-${idx}`,
+                    addonId: addon.id,
+                    label: s.title || s.name || `${m?.name || addon.name} Directo`,
+                    size: s.url ? 'HTTP/HLS' : s.ytId ? 'YouTube' : s.externalUrl ? 'Web' : 'P2P',
+                    speed: addon.name,
+                    url: s.url || s.externalUrl || (s.ytId ? `https://www.youtube.com/watch?v=${s.ytId}` : ''),
+                    magnetUrl: buildMagnetFromStream(s),
+                    infoHash: extractInfoHash(s),
+                    isDirectHttp: Boolean(s.url && /^https?:\/\//i.test(s.url)),
+                    isBridge: false,
+                    isP2P: Boolean(!s.url && s.infoHash),
+                  }))
+              : [];
+
+            results.push({
+              id: uniqueId,
+              rawId,
+              stremType: isLive ? 'tv' : isSeries ? 'series' : 'movie',
+              sourceAddonId: addon.id,
+              sourceAddonUrl: addon.url,
+              sourceName: manifest?.name || addon.name,
+              title: m?.name || m?.title || 'Sin titulo',
+              year: String(m?.releaseInfo || m?.year || '').slice(0, 4) || (isLive ? 'LIVE' : '2026'),
+              type: isLive ? 'TV en Vivo' : isSeries ? 'Serie' : 'Pelicula',
+              rating: String(m?.imdbRating || m?.rating || (isLive ? 'LIVE' : '8.0')),
+              duration: isLive ? 'Directo' : isSeries ? 'Serie' : 'Pelicula',
+              genre: Array.isArray(m?.genres) && m.genres[0] ? m.genres[0] : addon.name,
+              color: isLive ? '#082f49' : isSeries ? '#1e1b4b' : '#0f172a',
+              accent: isLive || isSeries ? '#38bdf8' : '#e11d48',
+              poster: normalizePosterUrl(m?.poster || m?.image, rawId, false),
+              backdrop: normalizePosterUrl(m?.background || m?.backdrop, rawId, true),
+              description: m?.description || `Catalogo de ${addon.name}.`,
+              streams: embeddedStreams,
+            });
+          }
+        }
+      }
+
+      const status = results.length > 0 ? `${results.length} títulos` : okCount > 0 ? '0 títulos' : manifestRes.status || 'Error';
+      return { items: results, status };
+    },
+    [lowEndMode]
+  );
+
+  const syncCatalogAddons = useCallback(
+    async (force = false, silent = false) => {
+      const now = Date.now();
+      if (!force && lastSyncAt && now - lastSyncAt < SYNC_TTL_MS && (remoteCatalog.length > 0 || m3uChannels.length > 0)) return;
+
+      setIsSyncing(true);
+      const enabledAddons = addons.filter((a) => a.enabled);
+      const enabledM3u = m3uPlaylists.filter((m) => m.enabled);
+      const concurrency = lowEndMode ? 1 : 3;
+
+      const perAddon = await runInBatches(enabledAddons, concurrency, (addon) => fetchAddonCatalogWithStatus(addon));
+      const perM3u = await runInBatches(enabledM3u, lowEndMode ? 1 : 2, (pl) => loadPlaylistSafe(pl, lowEndMode));
+
+      const nextAddonStatus = {};
+      enabledAddons.forEach((addon, idx) => { nextAddonStatus[addon.id] = perAddon[idx]?.status || 'OK'; });
+      setAddonStatusMap(nextAddonStatus);
+
+      const nextM3uStatus = {};
+      enabledM3u.forEach((pl, idx) => { nextM3uStatus[pl.id] = perM3u[idx]?.status || 'OK'; });
+      setM3uStatusMap(nextM3uStatus);
+
+      const merged = perAddon.flatMap((x) => x.items || []);
+      const mergedM3u = perM3u.flatMap((x) => x.items || []);
+
+      if (merged.length > 0 || force) setRemoteCatalog(merged);
+      if (mergedM3u.length > 0 || force) setM3uChannels(mergedM3u);
+
+      setLastSyncAt(now);
+      AsyncStorage.setItem(LAST_SYNC_KEY, String(now)).catch(() => {});
+      setIsSyncing(false);
+
+      if (!silent) showToast(`${merged.length} titulos • ${mergedM3u.length} TV`);
+    },
+    [addons, m3uPlaylists, lastSyncAt, remoteCatalog.length, m3uChannels.length, lowEndMode, fetchAddonCatalogWithStatus, showToast]
+  );
+
+  useEffect(() => { if (isLoaded) syncCatalogAddons(false, true); }, [isLoaded, syncCatalogAddons]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (activeTab !== 'buscar' || q.length < 2) { setSearchResults([]); return; }
+    const timer = setTimeout(async () => {
+      setIsSearchingRemote(true);
+      const catalogAddons = addons.filter((a) => a.enabled);
+      const res = await runInBatches(catalogAddons, lowEndMode ? 1 : 2, (a) => fetchAddonCatalogWithStatus(a, q));
+      setSearchResults(res.flatMap((r) => r.items || []));
+      setIsSearchingRemote(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [activeTab, searchQuery, addons, fetchAddonCatalogWithStatus, lowEndMode]);
+
+  const loadStreamsForItem = useCallback(
+    async (item, sNum = 1, eNum = 1) => {
+      if (!item) return;
+      const kind = getItemKind(item);
+      setIsLoadingStreams(true);
+      setStreamStatusNote('');
+      setResolvedSubtitles([]);
+      const baseStreams = Array.isArray(item.streams) ? [...item.streams] : [];
+      const streamAddons = addons.filter((a) => a.enabled && (addonSupportsStreams(a) || a.url === item.sourceAddonUrl));
+      const subtitleAddons = lowEndMode ? [] : addons.filter((a) => addonSupportsSubtitles(a));
+      const fetched = [];
+
+      if (item.rawId) {
+        await runInBatches(streamAddons, lowEndMode ? 1 : 3, async (addon) => {
+          const url = buildStreamEndpoint(addon.url, kind, item.rawId, sNum, eNum);
+          if (!url) return;
+          const res = await fetchJsonDetailed(url, lowEndMode ? 5500 : 8000);
+          const list = Array.isArray(res.data?.streams) ? res.data.streams : [];
+          list.slice(0, lowEndMode ? 6 : 15).forEach((s, i) => {
+            const rawUrl = typeof s?.url === 'string' ? s.url.trim() : '';
+            const externalUrl = typeof s?.externalUrl === 'string' ? s.externalUrl.trim() : '';
+            const ytUrl = s?.ytId ? `https://www.youtube.com/watch?v=${s.ytId}` : '';
+            const isDirectHttp = /^https?:\/\//i.test(rawUrl);
+            const magnetUrl = buildMagnetFromStream(s);
+            const infoHash = extractInfoHash(s);
+            const bridgeStreamUrl = !isDirectHttp ? buildBridgeStreamUrl(bridgeUrl, infoHash, s?.fileIdx) : null;
+            const isBridge = Boolean(!isDirectHttp && bridgeStreamUrl);
+            const playableOrExternal = isDirectHttp ? rawUrl : bridgeStreamUrl || magnetUrl || externalUrl || ytUrl;
+            if (!playableOrExternal) return;
+
+            fetched.push({
+              id: `rem-${addon.id}-${i}`,
+              addonId: addon.id,
+              label: s.title || s.name || `${addon.name} Stream`,
+              size: s.behaviorHints?.videoSize
+                ? `${(s.behaviorHints.videoSize / 1e9).toFixed(1)} GB`
+                : isDirectHttp
+                ? 'HTTP/HLS'
+                : isBridge
+                ? 'Bridge HTTP'
+                : ytUrl
+                ? 'YouTube'
+                : externalUrl
+                ? 'Externo'
+                : 'P2P',
+              speed: addon.name,
+              url: playableOrExternal,
+              magnetUrl,
+              infoHash,
+              fileIdx: s?.fileIdx,
+              sources: s?.sources || null,
+              isDirectHttp,
+              isBridge,
+              isP2P: !isDirectHttp && !isBridge && Boolean(magnetUrl || infoHash),
+            });
+          });
+        });
+
+        if (kind !== 'tv' && subtitleAddons.length > 0) {
+          const subsNested = await runInBatches(subtitleAddons, 2, async (addon) => {
+            const subUrl = buildSubtitlesEndpoint(addon.url, kind, item.rawId, sNum, eNum);
+            const res = await fetchJsonDetailed(subUrl, 6000);
+            const list = Array.isArray(res.data?.subtitles) ? res.data.subtitles : [];
+            return list.slice(0, 15).map((sub, idx) => ({
+              id: `sub-${addon.id}-${idx}`,
+              lang: String(sub?.lang || 'UND').toUpperCase(),
+              label: sub?.name || sub?.id || addon.name,
+              url: sub?.url || '',
+            }));
+          });
+          setResolvedSubtitles(subsNested.flat().filter((s) => Boolean(s.url)));
+        }
+      }
+
+      const combined = deduplicateAndSortStreams([...baseStreams, ...fetched]);
+      setResolvedStreams(combined);
+      if (combined.length === 0) {
+        setStreamStatusNote(
+          streamAddons.length === 0
+            ? 'No hay addons activos en Ajustes.'
+            : `Se consultaron ${streamAddons.length} addon(s) sin resultados para ${item.rawId}.`
+        );
+      }
+      setIsLoadingStreams(false);
+    },
+    [addons, bridgeUrl, lowEndMode]
+  );
+
+  const openItemModal = useCallback(
+    async (item) => {
+      setSelectedItem(item);
+      setPlayerStream(null);
+      setExpandedPlot(false);
+      setMovieMeta(null);
+      const kind = getItemKind(item);
+      const initialSeason = 1;
+      const initialEp = 1;
+      setSeason(initialSeason);
+      setEpisode(initialEp);
+
+      if (kind === 'series') {
+        setIsLoadingMeta(true);
+        const meta = await fetchSeriesMetaVideos(item.rawId, item.backdrop || item.poster, item.sourceAddonUrl);
+        setSeriesSeasons(meta.seasons);
+        setEpisodesBySeason(meta.episodesBySeason);
+        const defaultSeason = meta.seasons.includes(1) ? 1 : meta.seasons[0] || 1;
+        const firstEp = meta.episodesBySeason[defaultSeason]?.[0]?.episode || 1;
+        setSeason(defaultSeason);
+        setEpisode(firstEp);
+        setIsLoadingMeta(false);
+        loadStreamsForItem(item, defaultSeason, firstEp);
+      } else if (kind === 'movie') {
+        setIsLoadingMeta(true);
+        const meta = await fetchMovieMetaDetails(item.rawId, item);
+        setMovieMeta(meta);
+        setIsLoadingMeta(false);
+        loadStreamsForItem(item, initialSeason, initialEp);
+      } else {
+        setResolvedStreams(Array.isArray(item.streams) ? item.streams : []);
+        loadStreamsForItem(item, initialSeason, initialEp);
+      }
+    },
+    [loadStreamsForItem]
+  );
+
+  const currentSeasonEpisodes = useMemo(
+    () => episodesBySeason[season] || buildFallbackEpisodes(season),
+    [episodesBySeason, season]
+  );
+
+  const combinedCatalog = useMemo(() => {
+    const enabledIds = new Set(addons.filter((a) => a.enabled).map((a) => a.id));
+    const map = new Map();
+    remoteCatalog.forEach((item) => {
+      if (!item?.id || map.has(item.id)) return;
+      if (item.sourceAddonId && !enabledIds.has(item.sourceAddonId)) return;
+      map.set(item.id, item);
+    });
+    m3uChannels.forEach((ch) => { if (!ch?.id || map.has(ch.id)) return; map.set(ch.id, ch); });
+    INITIAL_CATALOG.forEach((item) => { if (!map.has(item.id)) map.set(item.id, item); });
+    return Array.from(map.values());
+  }, [remoteCatalog, m3uChannels, addons]);
+
+  const moviesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'movie'), [combinedCatalog]);
+  const seriesList = useMemo(() => combinedCatalog.filter((i) => getItemKind(i) === 'series'), [combinedCatalog]);
+  const liveList = useMemo(
+    () => combinedCatalog.filter((i) => getItemKind(i) === 'tv').sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2)),
+    [combinedCatalog]
+  );
+
+  const similarMovies = useMemo(() => {
+    if (!selectedItem || getItemKind(selectedItem) !== 'movie') return [];
+    const targetGenre = normalizeGenreLabel(selectedItem);
+    const sameGenre = moviesList.filter((m) => m.id !== selectedItem.id && normalizeGenreLabel(m) === targetGenre);
+    const pool = sameGenre.length > 0 ? sameGenre : moviesList.filter((m) => m.id !== selectedItem.id);
+    return pool.slice(0, lowEndMode ? 4 : 12);
+  }, [selectedItem, moviesList, lowEndMode]);
+
+  const filteredLiveList = useMemo(() => {
+    if (liveFilter === 'PR') return liveList.filter((c) => c.priority === 0);
+    if (liveFilter === 'Latino') return liveList.filter((c) => c.priority <= 1);
+    return liveList;
+  }, [liveList, liveFilter]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const base = q.length >= 2 && searchResults.length > 0 ? searchResults : combinedCatalog;
+    return base.filter((item) => {
+      const okType = selectedType === 'Todos' || item.type === selectedType;
+      const okQuery = !q || item.title.toLowerCase().includes(q) || item.genre.toLowerCase().includes(q) || (item.sourceName || '').toLowerCase().includes(q);
+      return okType && okQuery;
+    });
+  }, [combinedCatalog, searchResults, searchQuery, selectedType]);
+
+  const libraryItems = useMemo(() => combinedCatalog.filter((i) => libraryIds.includes(i.id)), [combinedCatalog, libraryIds]);
+
+  const toggleAddon = (id) => setAddons((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
+  const removeAddon = (id) => { setAddons((prev) => prev.filter((a) => a.id !== id)); showToast('Addon eliminado'); };
+  const toggleM3u = (id) => setM3uPlaylists((prev) => prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)));
+  const removeM3u = (id) => { setM3uPlaylists((prev) => prev.filter((m) => m.id !== id)); showToast('Lista M3U eliminada'); };
+
+  const handleAddM3u = async () => {
+    const trimmed = m3uUrl.trim();
+    if (!/^https?:\/\//i.test(trimmed)) { showToast('URL M3U invalida'); return; }
+    const newPl = { id: `m3u-${Date.now()}`, name: m3uName.trim() || 'Lista M3U', url: trimmed, enabled: true };
+    setM3uPlaylists((prev) => [newPl, ...prev]);
+    setM3uUrl('');
+    setM3uName('');
+    showToast('Cargando M3U...');
+    const res = await loadPlaylistSafe(newPl, lowEndMode);
+    setM3uStatusMap((prev) => ({ ...prev, [newPl.id]: res.status }));
+    if (res.items.length > 0) { setM3uChannels((prev) => [...res.items, ...prev]); showToast(`${res.items.length} canales cargados`); }
+    else showToast(`M3U: ${res.status}`);
+  };
+
+  const resetAddons = () => { setAddons(INITIAL_ADDONS); setM3uPlaylists(DEFAULT_M3U_PLAYLISTS); showToast('Addons y M3U restaurados'); };
+  const clearCache = async () => {
+    setRemoteCatalog([]); setM3uChannels([]); setHistory([]); setLastSyncAt(0);
+    await Promise.all([AsyncStorage.removeItem(REMOTE_CATALOG_KEY), AsyncStorage.removeItem(HISTORY_KEY), AsyncStorage.removeItem(LAST_SYNC_KEY)]).catch(() => {});
+    showToast('Cache limpiada');
+  };
+
+  const toggleLibrary = useCallback((id) => {
+    setLibraryIds((prev) => {
+      const exists = prev.includes(id);
+      showToast(exists ? 'Quitado de Lista' : 'Guardado en Lista');
+      return exists ? prev.filter((x) => x !== id) : [...prev, id];
+    });
+  }, [showToast]);
+
+  const recordHistory = (item, stream, nextProgress = 0.25) => {
+    if (!item?.id) return;
+    setHistory((prev) => [{ id: item.id, title: item.title, poster: item.poster, color: item.color, streamLabel: stream?.label || 'Stream', progress: nextProgress }, ...prev.filter((h) => h.id !== item.id)].slice(0, lowEndMode ? 4 : 10));
+  };
+
+  const handleInstallAddon = async () => {
+    setUrlError(''); setUrlSuccess('');
+    const normalized = normalizeAddonManifestUrl(addonUrl);
+    if (!/^https?:\/\//i.test(normalized)) { setUrlError('Usa una URL valida con http://, https:// o stremio://'); return; }
+    if (addons.some((a) => a.url.toLowerCase() === normalized.toLowerCase())) { setUrlError('Ese addon ya esta instalado.'); return; }
+    setIsInstalling(true);
+    const res = await fetchJsonDetailed(normalized, 8000);
+    setIsInstalling(false);
+    const manifest = res.data;
+    const hostName = normalized.replace(/^https?:\/\//i, '').split('/')[0];
+    const resources = Array.isArray(manifest?.resources) ? manifest.resources : [];
+    const newAddon = {
+      id: manifest?.id || `addon-${Date.now()}`,
+      name: addonName.trim() || manifest?.name || hostName,
+      type: detectAddonType(resources, addonType),
+      description: manifest?.description || 'Addon instalado manualmente.',
+      url: normalized,
+      enabled: true,
+      version: manifest?.version || '1.0.0',
+      resources,
+      catalogs: Array.isArray(manifest?.catalogs) ? manifest.catalogs : [],
+    };
+    setAddons((prev) => [newAddon, ...prev]);
+    setAddonUrl(''); setAddonName('');
+    setUrlSuccess(`Instalado: ${newAddon.name}`);
+  };
+
+  const openStreamUrl = async (stream) => {
+    const targetUrl = stream?.magnetUrl || stream?.url || buildMagnetFromStream(stream);
+    if (!targetUrl) { showToast('Stream sin enlace directo'); return; }
+    try { await Linking.openURL(targetUrl); } catch { showToast('No se pudo abrir en app externa'); }
+  };
+
+  const copyMagnetUrl = async (url) => {
+    if (!url) return;
+    try {
+      const rnClipboard = require('react-native').Clipboard;
+      if (rnClipboard?.setString) { rnClipboard.setString(url); showToast('Enlace copiado'); return; }
+    } catch {}
+    showToast('Usa Abrir app para copiar/abrir');
+  };
+
+  const launchManualP2P = () => {
+    const trimmed = manualMagnet.trim();
+    if (!trimmed) { showToast('Pega un magnet o infoHash'); return; }
+    const hashMatch = trimmed.match(/btih:([a-f0-9]{40})/i) || trimmed.match(/^([a-f0-9]{40})$/i);
+    const infoHash = hashMatch ? hashMatch[1].toLowerCase() : null;
+    const magnetUrl = trimmed.toLowerCase().startsWith('magnet:') ? trimmed : infoHash ? `magnet:?xt=urn:btih:${infoHash}` : trimmed;
+    setSelectedItem({ title: 'Reproductor P2P', stremType: 'tv', type: 'TV en Vivo' });
+    setResolvedSubtitles([]);
+    setPlayerStream({ id: 'manual-p2p', label: 'Enlace P2P manual', url: magnetUrl, magnetUrl, infoHash, isP2P: true });
+  };
+
+  const renderGridItem = useCallback(
+    ({ item }) => (
+      <PosterCard item={item} isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
+    ),
+    [isTvMode, lowEndMode, libraryIds, openItemModal, toggleLibrary]
+  );
+
+  if (isLoaded && !deviceMode) {
+    return (
+      <SafeAreaView style={styles.onboardingWrap}>
+        <StatusBar barStyle="light-content" backgroundColor="#05060b" />
+        <KenjiLogo />
+        <Text style={styles.onboardingTitle}>¿Dónde usarás KenjiTV?</Text>
+        <Text style={styles.onboardingSub}>Guardaremos tu preferencia para este dispositivo. Podrás cambiarla en Ajustes.</Text>
+        <View style={styles.onboardingRow}>
+          <TvFocusable style={styles.modeCard} onPress={() => selectDeviceMode('phone')}>
+            <Ionicons name="phone-portrait-outline" size={38} color="#f43f5e" />
+            <Text style={styles.modeTitle}>Celular</Text>
+            <Text style={styles.modeDesc}>Interfaz táctil, pestañas inferiores y giro automático.</Text>
+          </TvFocusable>
+          <TvFocusable style={[styles.modeCard, styles.modeCardTv]} hasTVPreferredFocus onPress={() => selectDeviceMode('tv')}>
+            <Ionicons name="tv-outline" size={38} color="#38bdf8" />
+            <Text style={styles.modeTitle}>Android TV</Text>
+            <Text style={styles.modeDesc}>Vista horizontal, control remoto / D-pad y tarjetas amplias.</Text>
+          </TvFocusable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const featured = combinedCatalog[0];
+  const tabs = [
+    { id: 'inicio', label: 'Inicio', icon: 'home' },
+    { id: 'buscar', label: 'Buscar', icon: 'search' },
+    { id: 'peliculas', label: 'Pelis', icon: 'film' },
+    { id: 'series', label: 'Series', icon: 'tv' },
+    { id: 'tv', label: 'TV', icon: 'radio' },
+    { id: 'p2p', label: 'P2P', icon: 'magnet' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'settings' },
+  ];
+
+  const numCols = isTvMode ? 4 : 2;
+  const gridKey = `${isTvMode ? 'tv' : 'ph'}-${lowEndMode ? 'low' : 'std'}-${numCols}`;
+  const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
+  const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
+  const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor="#05060b" />
+
+      <View style={styles.header}>
+        <KenjiLogo small />
+        {isTvMode && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tvNavScroll}>
+            {tabs.map((tab, idx) => {
+              const active = activeTab === tab.id;
               return (
                 <TvFocusable
-                  key={g}
-                  isTvMode={isTvMode}
-                  style={[styles.genreChip, active && styles.genreChipActive]}
-                  focusedStyle={styles.pillFocused}
-                  onPress={() => setSelectedGenre(g)}
+                  key={tab.id}
+                  hasTVPreferredFocus={idx === 0}
+                  style={[styles.tvNavPill, active && styles.tvNavPillActive]}
+                  onPress={() => setActiveTab(tab.id)}
                 >
-                  <Text style={[styles.genreText, active && styles.genreTextDark]}>
-                    {g}
-                  </Text>
+                  <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={15} color={active ? '#fff' : '#94a3b8'} />
+                  <Text style={[styles.tvNavText, active && styles.tvNavTextActive]}>{tab.label}</Text>
                 </TvFocusable>
               );
             })}
           </ScrollView>
+        )}
+        <View style={styles.headerActions}>
+          <TvFocusable style={styles.syncBtn} onPress={() => syncCatalogAddons(true, false)} disabled={isSyncing}>
+            {isSyncing ? <ActivityIndicator size="small" color="#38bdf8" /> : <Ionicons name="sync" size={14} color="#38bdf8" />}
+            <Text style={styles.syncText}>Sync</Text>
+          </TvFocusable>
+          <View style={styles.badge}>
+            <View style={styles.dot} />
+            <Text style={styles.badgeText}>{activeAddonsCount}</Text>
+          </View>
+        </View>
+      </View>
 
-          <FlatList
-            key={`cat-grid-${numColumns}`}
-            data={filteredCatalog}
-            keyExtractor={(item) => item.id}
-            numColumns={numColumns}
-            columnWrapperStyle={{ justifyContent: 'space-between', gap: 10 }}
-            renderItem={renderCatalogCard}
-            initialNumToRender={lowEndMode ? 4 : 8}
-            maxToRenderPerBatch={lowEndMode ? 4 : 8}
-            windowSize={lowEndMode ? 4 : 7}
-            removeClippedSubviews
-            contentContainerStyle={{ paddingBottom: 24 }}
-          />
+      {activeTab === 'inicio' && (
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} removeClippedSubviews={!isTvMode}>
+          {featured && (
+            <TvFocusable style={[styles.hero, isTvMode && styles.tvHero]} onPress={() => openItemModal(featured)}>
+              {featured.backdrop && !heroFailed && !lowEndMode ? (
+                <CoilPosterImage uri={featured.backdrop} style={styles.fillImg} resizeMode="cover" onError={() => setHeroFailed(true)} />
+              ) : null}
+              <View style={styles.heroScrim} />
+              <View style={styles.heroContent}>
+                <View style={styles.heroPill}><Text style={styles.heroPillText}>DESTACADO • {featured.sourceName}</Text></View>
+                <Text style={styles.heroTitle}>{featured.title}</Text>
+                <Text style={styles.heroMeta}>{featured.year} • {featured.genre} • ★ {featured.rating}</Text>
+                <View style={styles.heroBtnRow}>
+                  <View style={styles.primaryCta}><Ionicons name="play" size={15} color="#fff" /><Text style={styles.primaryCtaText}>Ver streams</Text></View>
+                  <TvFocusable style={styles.secondaryCta} onPress={() => toggleLibrary(featured.id)}>
+                    <Ionicons name={libraryIds.includes(featured.id) ? 'heart' : 'heart-outline'} size={15} color="#fff" />
+                    <Text style={styles.secondaryCtaText}>Lista</Text>
+                  </TvFocusable>
+                </View>
+              </View>
+            </TvFocusable>
+          )}
+
+          {history.length > 0 && (
+            <View style={styles.railSection}>
+              <Text style={styles.railTitle}>Continuar viendo</Text>
+              <FlatList
+                horizontal
+                data={history}
+                keyExtractor={(h) => h.id}
+                showsHorizontalScrollIndicator={false}
+                removeClippedSubviews={!isTvMode}
+                renderItem={({ item: h }) => (
+                  <TvFocusable style={styles.historyCard} onPress={() => { const found = combinedCatalog.find((c) => c.id === h.id); if (found) openItemModal(found); }}>
+                    <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>
+                      {h.poster && !lowEndMode ? <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" /> : null}
+                    </View>
+                    <Text style={styles.cardTitle} numberOfLines={1}>{h.title}</Text>
+                  </TvFocusable>
+                )}
+              />
+            </View>
+          )}
+
+          <View style={styles.railSection}>
+            <Text style={styles.railTitle}>Estrenos ({moviesList.filter((i) => parseYearNumber(i) >= 2026).length})</Text>
+            <FlatList
+              horizontal
+              data={buildCategorySections(moviesList, lowEndMode)[0]?.data || []}
+              keyExtractor={(item) => `home-estrenos-${item.id}`}
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews={!isTvMode}
+              renderItem={({ item }) => (
+                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} showEstrenoBadge inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
+              )}
+            />
+          </View>
+
+          <View style={styles.railSection}>
+            <Text style={styles.railTitle}>Series ({seriesList.length})</Text>
+            <FlatList
+              horizontal
+              data={seriesList.slice(0, lowEndMode ? 16 : 60)}
+              keyExtractor={(item) => item.id}
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews={!isTvMode}
+              renderItem={({ item }) => (
+                <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />
+              )}
+            />
+          </View>
+        </ScrollView>
+      )}
+
+      {activeTab === 'buscar' && (
+        <View style={styles.body}>
+          <View style={[styles.panel, { margin: 14, marginBottom: 6 }]}>
+            <View style={styles.searchBar}>
+              <Ionicons name="search" size={18} color="#94a3b8" />
+              <TextInput style={styles.searchInput} placeholder="Titulo, genero, addon o canal..." placeholderTextColor="#64748b" value={searchQuery} onChangeText={setSearchQuery} autoCorrect={false} />
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ minHeight: 36 }}>
+              {CATALOG_TYPES.map((type) => (
+                <TvFocusable key={type} style={[styles.chip, selectedType === type && styles.chipActive]} onPress={() => setSelectedType(type)}>
+                  <Text style={[styles.chipText, selectedType === type && styles.chipTextActive]}>{type}</Text>
+                </TvFocusable>
+              ))}
+            </ScrollView>
+          </View>
+          {isSearchingRemote ? (
+            <ActivityIndicator color="#38bdf8" style={{ marginVertical: 16 }} />
+          ) : (
+            <FlatList key={`${gridKey}-search`} data={filteredCatalog} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
+          )}
         </View>
       )}
 
-      <Modal
-        visible={Boolean(selectedItem)}
-        animationType={lowEndMode ? 'none' : 'slide'}
-        transparent
-        onRequestClose={() => setSelectedItem(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <View style={styles.modalTop}>
-                <Text style={styles.modalTitle}>{selectedItem?.title}</Text>
-                <TvFocusable
-                  isTvMode={isTvMode}
-                  style={styles.closeWrap}
-                  focusedStyle={styles.pillFocused}
-                  onPress={() => setSelectedItem(null)}
-                >
-                  <Text style={styles.closeBtn}>Cerrar</Text>
-                </TvFocusable>
+      {activeTab === 'peliculas' && (
+        <CategoryHubSection items={moviesList} selectedCategory={selectedMovieCategory} onSelectCategory={setSelectedMovieCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-movies`} numCols={numCols} emptyLabel="No hay películas cargadas todavía. Pulsa Sync en Ajustes." />
+      )}
+
+      {activeTab === 'series' && (
+        <CategoryHubSection items={seriesList} selectedCategory={selectedSeriesCategory} onSelectCategory={setSelectedSeriesCategory} isTvMode={isTvMode} lowEndMode={lowEndMode} libraryIds={libraryIds} onPressItem={openItemModal} onToggleLib={toggleLibrary} renderGridItem={renderGridItem} gridKey={`${gridKey}-series`} numCols={numCols} emptyLabel="No hay series cargadas todavía. Pulsa Sync en Ajustes." />
+      )}
+
+      {activeTab === 'tv' && (
+        <View style={styles.body}>
+          <View style={[styles.rowWrap, { paddingHorizontal: 14, marginBottom: 4 }]}>
+            {['Todos', 'PR', 'Latino'].map((f) => (
+              <TvFocusable key={f} style={[styles.chip, liveFilter === f && styles.chipActive]} onPress={() => setLiveFilter(f)}>
+                <Text style={[styles.chipText, liveFilter === f && styles.chipTextActive]}>{f}</Text>
+              </TvFocusable>
+            ))}
+          </View>
+          <FlatList key={`${gridKey}-tv`} data={filteredLiveList} numColumns={numCols} keyExtractor={(item) => item.id} contentContainerStyle={styles.bodyContent} columnWrapperStyle={styles.listRow} removeClippedSubviews={!isTvMode} renderItem={renderGridItem} />
+        </View>
+      )}
+
+      {activeTab === 'p2p' && (
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Reproductor P2P / Magnet</Text>
+            <TextInput style={styles.input} placeholder="magnet:?xt=urn:btih:... o infoHash" placeholderTextColor="#64748b" value={manualMagnet} onChangeText={setManualMagnet} autoCapitalize="none" autoCorrect={false} />
+            <View style={styles.rowWrap}>
+              <TvFocusable style={styles.primaryCta} onPress={launchManualP2P}><Ionicons name="play" size={15} color="#fff" /><Text style={styles.primaryCtaText}>Abrir en reproductor</Text></TvFocusable>
+              <TvFocusable style={styles.secondaryCta} onPress={() => copyMagnetUrl(manualMagnet.trim())}><Ionicons name="copy-outline" size={15} color="#fff" /><Text style={styles.secondaryCtaText}>Copiar</Text></TvFocusable>
+            </View>
+          </View>
+        </ScrollView>
+      )}
+
+      {activeTab === 'ajustes' && (
+        <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Modo de dispositivo y rendimiento</Text>
+            <Text style={styles.panelSub}>Actual: {isTvMode ? 'Android TV' : 'Celular'}</Text>
+            <View style={styles.rowWrap}>
+              <TvFocusable style={[styles.chip, !isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('phone')}><Text style={[styles.chipText, !isTvMode && styles.chipTextActive]}>Celular</Text></TvFocusable>
+              <TvFocusable style={[styles.chip, isTvMode && styles.chipActive]} onPress={() => selectDeviceMode('tv')}><Text style={[styles.chipText, isTvMode && styles.chipTextActive]}>Android TV</Text></TvFocusable>
+            </View>
+            <View style={[styles.addonCard, { marginTop: 12 }]}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.addonName}>Modo ahorro (Gama baja)</Text>
+                <Text style={styles.addonUrl}>Limita RAM, lotes de red y fondos pesados</Text>
               </View>
-
-              <Text style={styles.modalMeta}>
-                {selectedItem?.year} • {selectedItem?.genre} • {selectedItem?.country}
-              </Text>
-              <Text style={styles.synopsis}>{selectedItem?.synopsis}</Text>
-
-              {selectedItem?.type === 'movie' ? (
-                <TvFocusable
-                  isTvMode={isTvMode}
-                  hasTVPreferredFocus
-                  style={styles.primaryBtn}
-                  focusedStyle={styles.btnFocused}
-                  onPress={() => {
-                    const item = selectedItem;
-                    setSelectedItem(null);
-                    playStream(item.streamUrl, item.title, item.genre);
-                  }}
-                >
-                  <Text style={styles.primaryBtnText}>Reproducir Película</Text>
-                </TvFocusable>
-              ) : (
-                <View style={{ marginTop: 12 }}>
-                  <Text style={styles.sectionLabel}>Temporadas</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {(selectedItem?.seasons || []).map((s) => {
-                      const active = s.season === selectedSeason;
-                      return (
-                        <TvFocusable
-                          key={s.season}
-                          isTvMode={isTvMode}
-                          style={[styles.seasonChip, active && styles.seasonChipActive]}
-                          focusedStyle={styles.pillFocused}
-                          onPress={() => setSelectedSeason(s.season)}
-                        >
-                          <Text style={[styles.seasonText, active && styles.pillTextDark]}>
-                            Temporada {s.season}
-                          </Text>
-                        </TvFocusable>
-                      );
-                    })}
-                  </ScrollView>
-
-                  <Text style={[styles.sectionLabel, { marginTop: 12 }]}>Episodios</Text>
-                  {(currentSeasonObj?.episodes || []).map((ep) => (
-                    <TvFocusable
-                      key={ep.id}
-                      isTvMode={isTvMode}
-                      style={styles.episodeRow}
-                      focusedStyle={styles.cardFocused}
-                      onPress={() => {
-                        const title = `${selectedItem.title} - ${ep.title}`;
-                        setSelectedItem(null);
-                        playStream(ep.url, title, `T${selectedSeason} • ${ep.duration}`);
-                      }}
-                    >
-                      <Text style={styles.episodeTitle}>{ep.title}</Text>
-                      <Text style={styles.episodeDur}>{ep.duration}</Text>
-                    </TvFocusable>
-                  ))}
+              <Switch value={lowEndMode} onValueChange={toggleLowEndMode} trackColor={{ false: '#1e293b', true: '#0284c7' }} thumbColor="#fff" />
+            </View>
+          </View>
+          <View style={styles.panel}>
+            <KenjiLogo />
+            <Text style={styles.panelSub}>KenjiTV 1.15.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <View style={styles.rowWrap}>
+              <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
+              <TvFocusable style={styles.actionChip} onPress={clearCache}><Ionicons name="trash-bin-outline" size={14} color="#fda4af" /><Text style={[styles.actionChipText, { color: '#fda4af' }]}>Limpiar cache</Text></TvFocusable>
+            </View>
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Bridge HTTP P2P (opcional)</Text>
+            <TextInput style={styles.input} placeholder="https://tu-bridge.ejemplo.com" placeholderTextColor="#64748b" value={bridgeUrl} onChangeText={setBridgeUrl} autoCapitalize="none" autoCorrect={false} />
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Estado de Addons ({addons.length})</Text>
+            {addons.map((addon) => (
+              <View key={addon.id} style={styles.addonCard}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.addonName}>{addon.name} • {addonStatusMap[addon.id] || 'Listo'}</Text>
+                  <Text style={styles.addonUrl} numberOfLines={1}>{addon.url}</Text>
                 </View>
-              )}
-
-              <Text style={[styles.sectionLabel, { marginTop: 16 }]}>Reparto</Text>
-              <Text style={styles.bodyText}>
-                {(selectedItem?.cast || []).join(', ')}
-              </Text>
-
-              {similarItems.length > 0 && (
-                <>
-                  <Text style={[styles.sectionLabel, { marginTop: 14 }]}>
-                    Contenido Similar
-                  </Text>
-                  {similarItems.map((sim) => (
-                    <TvFocusable
-                      key={sim.id}
-                      isTvMode={isTvMode}
-                      style={styles.similarRow}
-                      focusedStyle={styles.cardFocused}
-                      onPress={() => openDetail(sim)}
-                    >
-                      <Text style={styles.episodeTitle}>{sim.title}</Text>
-                      <Text style={styles.episodeDur}>★ {sim.rating}</Text>
-                    </TvFocusable>
-                  ))}
-                </>
-              )}
-            </ScrollView>
+                <Switch value={addon.enabled} onValueChange={() => toggleAddon(addon.id)} trackColor={{ false: '#1e293b', true: '#e11d48' }} thumbColor="#fff" />
+                <TouchableOpacity onPress={() => removeAddon(addon.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
+              </View>
+            ))}
           </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={Boolean(playerModal)}
-        animationType={lowEndMode ? 'none' : 'fade'}
-        transparent
-        onRequestClose={() => setPlayerModal(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{playerModal?.title}</Text>
-            <Text style={styles.modalMeta}>{playerModal?.subtitle}</Text>
-            <Text style={styles.urlBox} numberOfLines={2}>
-              {playerModal?.url}
-            </Text>
-
-            <TvFocusable
-              isTvMode={isTvMode}
-              hasTVPreferredFocus
-              style={styles.primaryBtn}
-              focusedStyle={styles.btnFocused}
-              onPress={() => {
-                if (playerModal?.url) Linking.openURL(playerModal.url);
-              }}
-            >
-              <Text style={styles.primaryBtnText}>Abrir en Reproductor Externo</Text>
-            </TvFocusable>
-
-            <TvFocusable
-              isTvMode={isTvMode}
-              style={styles.secondaryBtn}
-              focusedStyle={styles.pillFocused}
-              onPress={() => setPlayerModal(null)}
-            >
-              <Text style={styles.pillText}>Cerrar</Text>
-            </TvFocusable>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Instalar Addon</Text>
+            <TextInput style={styles.input} placeholder="https://... o stremio://.../manifest.json" placeholderTextColor="#64748b" value={addonUrl} onChangeText={setAddonUrl} autoCapitalize="none" autoCorrect={false} />
+            <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Nombre opcional" placeholderTextColor="#64748b" value={addonName} onChangeText={setAddonName} />
+            <View style={styles.rowWrap}>
+              {ADDON_TYPES.map((t) => (
+                <TvFocusable key={t} style={[styles.chip, addonType === t && styles.chipActive]} onPress={() => setAddonType(t)}>
+                  <Text style={[styles.chipText, addonType === t && styles.chipTextActive]}>{t}</Text>
+                </TvFocusable>
+              ))}
+            </View>
+            {urlError ? <Text style={styles.errorText}>{urlError}</Text> : null}
+            {urlSuccess ? <Text style={styles.okText}>{urlSuccess}</Text> : null}
+            <TvFocusable style={styles.submitBtn} onPress={handleInstallAddon} disabled={isInstalling}><Text style={styles.submitBtnText}>{isInstalling ? 'Verificando...' : 'Instalar Addon'}</Text></TvFocusable>
           </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Listas M3U ({m3uPlaylists.length})</Text>
+            {m3uPlaylists.map((pl) => (
+              <View key={pl.id} style={styles.addonCard}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.addonName} numberOfLines={1}>{pl.name} • {m3uStatusMap[pl.id] || 'Listo'}</Text>
+                  <Text style={styles.addonUrl} numberOfLines={1}>{pl.url}</Text>
+                </View>
+                <Switch value={pl.enabled} onValueChange={() => toggleM3u(pl.id)} />
+                <TouchableOpacity onPress={() => removeM3u(pl.id)} style={{ marginLeft: 8 }}><Ionicons name="trash-outline" size={18} color="#94a3b8" /></TouchableOpacity>
+              </View>
+            ))}
+            <TextInput style={styles.input} placeholder="https://ejemplo.com/lista.m3u" placeholderTextColor="#64748b" value={m3uUrl} onChangeText={setM3uUrl} autoCapitalize="none" />
+            <TextInput style={[styles.input, { marginTop: 8 }]} placeholder="Nombre" placeholderTextColor="#64748b" value={m3uName} onChangeText={setM3uName} />
+            <TvFocusable style={[styles.submitBtn, { backgroundColor: '#0284c7' }]} onPress={handleAddM3u}><Text style={styles.submitBtnText}>Anadir lista M3U</Text></TvFocusable>
+          </View>
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>Lista ({libraryItems.length})</Text>
+            {libraryItems.map((item) => (
+              <TvFocusable key={item.id} style={styles.libRow} onPress={() => openItemModal(item)}>
+                <Text style={[styles.cardTitle, { flex: 1 }]}>{item.title}</Text>
+                <TouchableOpacity onPress={() => toggleLibrary(item.id)}><Ionicons name="heart" size={18} color="#f43f5e" /></TouchableOpacity>
+              </TvFocusable>
+            ))}
+          </View>
+        </ScrollView>
+      )}
+
+      {toast ? <View style={styles.toast}><Text style={styles.toastText}>{toast}</Text></View> : null}
+
+      {!isTvMode && (
+        <View style={styles.tabBar}>
+          {tabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <TouchableOpacity key={tab.id} style={styles.tabItem} onPress={() => setActiveTab(tab.id)}>
+                <Ionicons name={active ? tab.icon : `${tab.icon}-outline`} size={18} color={active ? '#f43f5e' : '#64748b'} />
+                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
-      </Modal>
+      )}
 
-      <Modal
-        visible={addonModalVisible}
-        animationType={lowEndMode ? 'none' : 'slide'}
-        transparent
-        onRequestClose={() => setAddonModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalTop}>
-              <Text style={styles.modalTitle}>Addons ({addons.length})</Text>
-              <TvFocusable
-                isTvMode={isTvMode}
-                style={styles.closeWrap}
-                focusedStyle={styles.pillFocused}
-                onPress={() => setAddonModalVisible(false)}
-              >
-                <Text style={styles.closeBtn}>Cerrar</Text>
-              </TvFocusable>
-            </View>
+      <Modal visible={!!selectedItem && !playerStream} animationType={lowEndMode ? 'none' : 'slide'} transparent onRequestClose={() => setSelectedItem(null)}>
+        <View style={styles.modalBg}>
+          <View style={styles.sheet}>
+            {selectedItem && (
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 14 }}>
+                {!lowEndMode && (movieMeta?.backdrop || selectedItem.backdrop) ? (
+                  <View style={styles.sheetBackdropWrap}>
+                    <CoilPosterImage
+                      uri={movieMeta?.backdrop || selectedItem.backdrop}
+                      style={styles.fillImg}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.sheetBackdropScrim} />
+                  </View>
+                ) : null}
 
-            <TextInput
-              value={addonUrl}
-              onChangeText={setAddonUrl}
-              placeholder="https://.../manifest.json"
-              placeholderTextColor={THEME.muted}
-              style={styles.searchInput}
-            />
-
-            <View style={styles.addonActions}>
-              <TvFocusable
-                isTvMode={isTvMode}
-                style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
-                focusedStyle={styles.btnFocused}
-                onPress={handleAddAddon}
-              >
-                <Text style={styles.primaryBtnText}>Añadir</Text>
-              </TvFocusable>
-
-              <TvFocusable
-                isTvMode={isTvMode}
-                style={[styles.secondaryBtn, { flex: 1, marginTop: 0 }]}
-                focusedStyle={styles.pillFocused}
-                onPress={handleVerifyAddons}
-              >
-                <Text style={styles.pillText}>
-                  {checkingAddons ? 'Probando...' : 'Probar URLs'}
-                </Text>
-              </TvFocusable>
-
-              <TvFocusable
-                isTvMode={isTvMode}
-                style={[styles.secondaryBtn, { marginTop: 0, paddingHorizontal: 12 }]}
-                focusedStyle={styles.pillFocused}
-                onPress={handleResetDefaultAddons}
-              >
-                <Text style={styles.pillText}>Reset</Text>
-              </TvFocusable>
-            </View>
-
-            {checkingAddons && (
-              <ActivityIndicator color={THEME.cyan} style={{ marginTop: 10 }} />
-            )}
-
-            <ScrollView style={{ marginTop: 12, maxHeight: 340 }}>
-              {addons.map((addon) => {
-                const status = addonStatus[addon.url];
-                const enabled = addon.enabled !== false;
-                return (
-                  <TvFocusable
-                    key={addon.url}
-                    isTvMode={isTvMode}
-                    style={[styles.addonRow, !enabled && styles.addonRowDisabled]}
-                    focusedStyle={styles.cardFocused}
-                    onPress={() => handleToggleAddon(addon.url)}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.addonName}>{addon.name}</Text>
-                      <Text style={styles.addonUrl} numberOfLines={1}>
-                        {addon.url}
-                      </Text>
-                      {status && (
-                        <Text
-                          style={[
-                            styles.addonStatus,
-                            { color: status.ok ? '#34d399' : '#fb7185' },
-                          ]}
-                        >
-                          {status.ok
-                            ? `Activo${status.version ? ` v${status.version}` : ''} • ${status.catalogCount} cat.`
-                            : `Error: ${status.error}`}
-                        </Text>
-                      )}
+                <View style={styles.detailTopRow}>
+                  {selectedItem.poster ? (
+                    <View style={styles.detailMiniPoster}>
+                      <CoilPosterImage uri={selectedItem.poster} style={styles.fillImg} resizeMode="cover" />
                     </View>
-                    <Text
-                      style={[
-                        styles.addonBadge,
-                        { backgroundColor: enabled ? THEME.cyan : THEME.border, color: enabled ? THEME.bg : THEME.muted },
-                      ]}
-                    >
-                      {enabled ? 'ON' : 'OFF'}
+                  ) : null}
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.sheetTitle} numberOfLines={2}>{selectedItem.title}</Text>
+                    <Text style={styles.cardMeta}>
+                      {selectedItem.year} • {selectedKind === 'series' ? `${seriesSeasons.length} Seasons` : movieMeta?.runtime || selectedItem.duration} • ★ {selectedItem.rating}
+                    </Text>
+                    <Text style={styles.detailGenresLine} numberOfLines={1}>
+                      {activeMovieGenres.join(' • ')}
+                    </Text>
+                  </View>
+                  <TvFocusable onPress={() => setSelectedItem(null)}><Ionicons name="close" size={24} color="#94a3b8" /></TvFocusable>
+                </View>
+
+                <View style={styles.heroBtnRow}>
+                  <TvFocusable
+                    hasTVPreferredFocus={isTvMode}
+                    style={[styles.primaryCta, { flex: 1, justifyContent: 'center', paddingVertical: 12 }]}
+                    onPress={() => {
+                      if (resolvedStreams[0]) {
+                        setPlayerStream(resolvedStreams[0]);
+                        recordHistory(selectedItem, resolvedStreams[0], 0.25);
+                      } else {
+                        loadStreamsForItem(selectedItem, season, episode);
+                      }
+                    }}
+                  >
+                    <Ionicons name="play" size={16} color="#fff" />
+                    <Text style={styles.primaryCtaText}>
+                      {selectedKind === 'series'
+                        ? `Play Episodes (S${season}:E${episode})`
+                        : selectedKind === 'movie'
+                        ? 'Play Movie'
+                        : 'Ver en Vivo'}
                     </Text>
                   </TvFocusable>
-                );
-              })}
-            </ScrollView>
+                  <TvFocusable style={[styles.secondaryCta, { paddingVertical: 12 }]} onPress={() => toggleLibrary(selectedItem.id)}>
+                    <Ionicons name={libraryIds.includes(selectedItem.id) ? 'heart' : 'heart-outline'} size={16} color="#fff" />
+                    <Text style={styles.secondaryCtaText}>Library</Text>
+                  </TvFocusable>
+                </View>
+
+                {selectedKind === 'movie' && (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={styles.detailPlot} numberOfLines={expandedPlot ? undefined : 3}>
+                      {movieMeta?.description || selectedItem.description}
+                    </Text>
+                    {(movieMeta?.description || selectedItem.description || '').length > 120 ? (
+                      <TvFocusable onPress={() => setExpandedPlot((prev) => !prev)}>
+                        <Text style={styles.readMoreText}>{expandedPlot ? 'Show less' : 'Read more'}</Text>
+                      </TvFocusable>
+                    ) : null}
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+                      {activeMovieGenres.map((g) => (
+                        <View key={`genre-${g}`} style={styles.genrePill}>
+                          <Text style={styles.genrePillText}>{g}</Text>
+                        </View>
+                      ))}
+                    </ScrollView>
+
+                    {activeCast.length > 0 && (
+                      <View style={{ marginTop: 14 }}>
+                        <Text style={styles.detailSectionTitle}>Cast</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                          {activeCast.map((actor) => (
+                            <View key={actor.id} style={styles.castCard}>
+                              <View style={[styles.castAvatar, { backgroundColor: actor.color }]}>
+                                <Text style={styles.castInitials}>{actor.initials}</Text>
+                              </View>
+                              <Text style={styles.castName} numberOfLines={2}>{actor.name}</Text>
+                            </View>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    )}
+
+                    {similarMovies.length > 0 && (
+                      <View style={{ marginTop: 14 }}>
+                        <Text style={styles.detailSectionTitle}>Similar Content</Text>
+                        <FlatList
+                          horizontal
+                          data={similarMovies}
+                          keyExtractor={(sim) => `sim-${sim.id}`}
+                          showsHorizontalScrollIndicator={false}
+                          removeClippedSubviews={!isTvMode}
+                          renderItem={({ item: sim }) => (
+                            <PosterCard
+                              item={sim}
+                              compact
+                              isTvMode={isTvMode}
+                              lowEndMode={lowEndMode}
+                              inLib={libraryIds.includes(sim.id)}
+                              onPress={openItemModal}
+                              onToggleLib={toggleLibrary}
+                            />
+                          )}
+                        />
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {selectedKind === 'series' && (
+                  <View style={{ marginTop: 12, marginBottom: 8 }}>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                      {seriesSeasons.map((sNum) => {
+                        const active = sNum === season;
+                        return (
+                          <TvFocusable
+                            key={`season-${sNum}`}
+                            style={[styles.seasonChip, active && styles.seasonChipActive]}
+                            onPress={() => {
+                              setSeason(sNum);
+                              const firstEp = episodesBySeason[sNum]?.[0]?.episode || 1;
+                              setEpisode(firstEp);
+                              loadStreamsForItem(selectedItem, sNum, firstEp);
+                            }}
+                          >
+                            <Text style={[styles.seasonChipText, active && styles.seasonChipTextActive]}>Season {sNum}</Text>
+                          </TvFocusable>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {isLoadingMeta ? (
+                      <ActivityIndicator color="#38bdf8" style={{ marginVertical: 10 }} />
+                    ) : (
+                      <FlatList
+                        horizontal
+                        data={currentSeasonEpisodes}
+                        keyExtractor={(ep) => String(ep.id)}
+                        showsHorizontalScrollIndicator={false}
+                        removeClippedSubviews={!isTvMode}
+                        renderItem={({ item: ep }) => {
+                          const selected = ep.episode === episode;
+                          return (
+                            <TvFocusable
+                              style={[styles.epCard, selected && styles.epCardActive]}
+                              onPress={() => {
+                                setEpisode(ep.episode);
+                                loadStreamsForItem(selectedItem, season, ep.episode);
+                              }}
+                            >
+                              <View style={styles.epThumb}>
+                                {ep.thumbnail && !lowEndMode ? (
+                                  <CoilPosterImage uri={ep.thumbnail} style={styles.fillImg} resizeMode="cover" />
+                                ) : (
+                                  <View style={styles.posterPlaceholder}><Ionicons name="film-outline" size={20} color="#94a3b8" /></View>
+                                )}
+                              </View>
+                              <View style={styles.epMetaRow}>
+                                <Text style={styles.epCode}>EP {ep.episode}</Text>
+                                <Text style={styles.epDate}>{ep.released || ''}</Text>
+                              </View>
+                              <Text style={styles.streamTitle} numberOfLines={1}>{ep.title}</Text>
+                              <Text style={styles.cardMeta} numberOfLines={2}>{ep.overview}</Text>
+                            </TvFocusable>
+                          );
+                        }}
+                      />
+                    )}
+                  </View>
+                )}
+
+                {isLoadingStreams ? (
+                  <ActivityIndicator color="#f43f5e" style={{ marginVertical: 12 }} />
+                ) : resolvedStreams.length === 0 ? (
+                  <Text style={styles.emptyText}>{streamStatusNote || 'Sin streams.'}</Text>
+                ) : (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={styles.detailSectionTitle}>Streams disponibles ({resolvedStreams.length})</Text>
+                    {resolvedStreams.map((s) => (
+                      <View key={s.id} style={styles.streamRow}>
+                        <TvFocusable style={{ flex: 1 }} onPress={() => { setPlayerStream(s); recordHistory(selectedItem, s, 0.25); }}>
+                          <Text style={styles.streamTitle} numberOfLines={2}>{s.label}</Text>
+                          <Text style={styles.cardMeta}>{s.size} • {s.speed}</Text>
+                        </TvFocusable>
+                        <TvFocusable onPress={() => openStreamUrl(s)} style={styles.extIcon}><Ionicons name="open-outline" size={18} color="#38bdf8" /></TvFocusable>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </ScrollView>
+            )}
           </View>
         </View>
+      </Modal>
+
+      <Modal visible={!!playerStream} animationType="none" transparent={false} supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setPlayerStream(null)}>
+        <KenjiVideoPlayer
+          stream={playerStream}
+          title={selectedItem?.title}
+          addonBadge={playerStream?.speed ? String(playerStream.speed).toUpperCase() : ''}
+          episodeLabel={selectedKind === 'series' ? `S${season}:E${episode}` : ''}
+          bridgeUrl={bridgeUrl}
+          subtitles={resolvedSubtitles}
+          onClose={() => setPlayerStream(null)}
+          onExternalOpen={openStreamUrl}
+          onCopyMagnet={copyMagnetUrl}
+          onProgress={(val) => recordHistory(selectedItem, playerStream, val)}
+        />
       </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: THEME.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  brandRow: { flexDirection: 'row', alignItems: 'center' },
-  brandTitle: { color: THEME.text, fontSize: 18, fontWeight: '800' },
-  brandSub: { color: THEME.cyan, fontSize: 11, fontWeight: '600' },
-  headerActions: { flexDirection: 'row', gap: 8 },
-  pillBtn: {
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  pillBtnCyan: { backgroundColor: THEME.cyan, borderColor: THEME.cyan },
-  pillFocused: { borderColor: '#f8fafc', borderWidth: 2.5 },
-  pillText: { color: THEME.text, fontSize: 11, fontWeight: '700' },
-  pillTextDark: { color: THEME.bg, fontSize: 11, fontWeight: '800' },
-  tabs: {
-    flexDirection: 'row',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-    backgroundColor: THEME.surface,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
-    alignItems: 'center',
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  tabActive: { backgroundColor: THEME.crimson, borderColor: THEME.crimson },
-  tabFocused: { borderColor: THEME.cyan, borderWidth: 3, backgroundColor: '#1e293b' },
-  tabText: { color: THEME.muted, fontWeight: '700', fontSize: 13 },
-  tabTextActive: { color: '#fff' },
-  catalogWrap: { flex: 1, paddingHorizontal: 12, paddingTop: 10 },
-  searchInput: {
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 10,
-    color: THEME.text,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 10,
-  },
-  genreRow: { flexGrow: 0, marginBottom: 10 },
-  genreChip: {
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginRight: 8,
-  },
-  genreChipActive: { backgroundColor: THEME.cyan, borderColor: THEME.cyan },
-  genreText: { color: THEME.text, fontSize: 12, fontWeight: '600' },
-  genreTextDark: { color: THEME.bg, fontSize: 12, fontWeight: '800' },
-  card: {
-    flex: 1,
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 12,
-    padding: 8,
-    marginBottom: 12,
-  },
-  cardTv: { padding: 12 },
-  cardFocused: {
-    borderColor: THEME.cyan,
-    borderWidth: 3,
-    backgroundColor: '#1a2238',
-  },
-  posterBox: {
-    height: 115,
-    borderRadius: 8,
-    backgroundColor: THEME.surface,
-    justifyContent: 'space-between',
-    padding: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  posterTag: { color: THEME.cyan, fontSize: 10, fontWeight: '800' },
-  posterRating: { color: '#fbbf24', fontSize: 12, fontWeight: '700' },
-  cardTitle: { color: THEME.text, fontSize: 14, fontWeight: '700' },
-  cardMeta: { color: THEME.muted, fontSize: 11, marginTop: 2 },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    maxHeight: '88%',
-    backgroundColor: THEME.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    padding: 16,
-  },
-  modalTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  modalTitle: { color: THEME.text, fontSize: 19, fontWeight: '800', flex: 1 },
-  closeWrap: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  closeBtn: { color: THEME.cyan, fontWeight: '700', marginLeft: 4 },
-  modalMeta: { color: THEME.muted, fontSize: 12, marginTop: 4 },
-  synopsis: { color: THEME.text, fontSize: 13, lineHeight: 19, marginTop: 10 },
-  sectionLabel: { color: THEME.cyan, fontSize: 13, fontWeight: '800', marginBottom: 6 },
-  bodyText: { color: THEME.muted, fontSize: 13 },
-  primaryBtn: {
-    backgroundColor: THEME.crimson,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  btnFocused: { borderColor: THEME.cyan, borderWidth: 3 },
-  primaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  secondaryBtn: {
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    paddingVertical: 11,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  seasonChip: {
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginRight: 8,
-  },
-  seasonChipActive: { backgroundColor: THEME.cyan, borderColor: THEME.cyan },
-  seasonText: { color: THEME.text, fontSize: 12, fontWeight: '700' },
-  episodeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 6,
-  },
-  episodeTitle: { color: THEME.text, fontSize: 13, fontWeight: '600' },
-  episodeDur: { color: THEME.muted, fontSize: 12 },
-  similarRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.card,
-    borderRadius: 8,
-    padding: 9,
-    marginBottom: 6,
-  },
-  urlBox: {
-    backgroundColor: THEME.card,
-    color: THEME.cyan,
-    fontSize: 12,
-    padding: 10,
-    borderRadius: 8,
-    marginTop: 10,
-  },
-  addonActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  addonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.card,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 8,
-  },
-  addonRowDisabled: { opacity: 0.55 },
-  addonName: { color: THEME.text, fontSize: 13, fontWeight: '700' },
-  addonUrl: { color: THEME.muted, fontSize: 11, marginTop: 2 },
-  addonStatus: { fontSize: 11, fontWeight: '600', marginTop: 3 },
-  addonBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginLeft: 10,
+  safeArea: { flex: 1, backgroundColor: '#05060b', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 8 : 0 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: '#090c16' },
+  tvNavScroll: { flex: 1, marginHorizontal: 12 },
+  tvNavPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, marginRight: 8, gap: 5, borderWidth: 1.5, borderColor: 'transparent' },
+  tvNavPillActive: { backgroundColor: '#e11d48' },
+  tvNavText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
+  tvNavTextActive: { color: '#fff' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  syncBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#082f49', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginRight: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  syncText: { color: '#7dd3fc', fontSize: 12, fontWeight: '700', marginLeft: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22c55e', marginRight: 5 },
+  badgeText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
+  body: { flex: 1 },
+  bodyContent: { padding: 14, paddingBottom: 32 },
+  listRow: { justifyContent: 'space-between' },
+  catFilterBar: { maxHeight: 48, marginTop: 6 },
+  catFilterContent: { paddingHorizontal: 14, alignItems: 'center' },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  premierChip: { borderWidth: 1, borderColor: '#0284c7' },
+  premierChipText: { color: '#7dd3fc' },
+  premierTitle: { color: '#7dd3fc' },
+  seeAllText: { color: '#38bdf8', fontSize: 12, fontWeight: '700' },
+  emptyHub: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0e1424', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10 },
+  searchInput: { flex: 1, color: '#f8fafc', marginLeft: 8, fontSize: 14 },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: '#0e1424', marginRight: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  chipActive: { backgroundColor: '#e11d48' },
+  chipText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
+  chipTextActive: { color: '#fff' },
+  seasonChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: '#1e293b', marginRight: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  seasonChipActive: { backgroundColor: '#f8fafc' },
+  seasonChipText: { color: '#cbd5e1', fontSize: 13, fontWeight: '700' },
+  seasonChipTextActive: { color: '#05060b' },
+  epCard: { width: 215, backgroundColor: '#05060b', borderRadius: 12, padding: 8, marginRight: 10, borderWidth: 1.5, borderColor: '#1e293b' },
+  epCardActive: { borderColor: '#e11d48' },
+  epThumb: { height: 104, borderRadius: 8, overflow: 'hidden', backgroundColor: '#111827', marginBottom: 6 },
+  epMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  epCode: { color: '#f43f5e', fontSize: 11, fontWeight: '800' },
+  epDate: { color: '#94a3b8', fontSize: 10 },
+  hero: { height: 220, borderRadius: 18, overflow: 'hidden', backgroundColor: '#111827', marginBottom: 18, justifyContent: 'flex-end', borderWidth: 1.5, borderColor: 'transparent' },
+  tvHero: { height: 270 },
+  fillImg: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  heroScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,6,11,0.72)' },
+  heroContent: { padding: 16 },
+  heroPill: { alignSelf: 'flex-start', backgroundColor: '#e11d48', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginBottom: 6 },
+  heroPillText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  heroTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  heroMeta: { color: '#cbd5e1', fontSize: 12, marginBottom: 10 },
+  heroBtnRow: { flexDirection: 'row' },
+  primaryCta: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#e11d48', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, marginRight: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  primaryCtaText: { color: '#fff', fontWeight: '700', fontSize: 13, marginLeft: 6 },
+  secondaryCta: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1e293b', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent' },
+  secondaryCtaText: { color: '#fff', fontWeight: '700', fontSize: 13, marginLeft: 5 },
+  railSection: { marginBottom: 18 },
+  railTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '700' },
+  railCard: { width: 134, backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginRight: 10, borderWidth: 1.5 },
+  gridCard: { width: '48.5%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1.5 },
+  tvGridCard: { width: '23.8%', backgroundColor: '#0c111e', borderRadius: 14, padding: 6, marginBottom: 14, borderWidth: 1.5 },
+  posterBox: { height: 182, borderRadius: 10, overflow: 'hidden', marginBottom: 7 },
+  tvPosterBox: { height: 210 },
+  lowEndPosterBox: { height: 158 },
+  posterPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8 },
+  placeholderTitle: { color: '#f8fafc', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 },
+  ratingPill: { position: 'absolute', top: 6, left: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  ratingText: { color: '#facc15', fontSize: 11, fontWeight: '700', marginLeft: 3 },
+  favBtn: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.75)', padding: 5, borderRadius: 8 },
+  sourcePill: { position: 'absolute', bottom: 6, left: 6, right: 6, backgroundColor: 'rgba(5,6,11,0.82)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  sourcePillText: { color: '#bae6fd', fontSize: 10, fontWeight: '700' },
+  cardTitle: { color: '#f1f5f9', fontSize: 13, fontWeight: '700' },
+  cardMeta: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
+  historyCard: { width: 150, backgroundColor: '#0c111e', borderRadius: 12, padding: 6, marginRight: 10, borderWidth: 1.5, borderColor: 'transparent' },
+  historyThumb: { height: 84, borderRadius: 8, overflow: 'hidden', marginBottom: 6 },
+  panel: { backgroundColor: '#0c111e', borderRadius: 14, padding: 16, marginBottom: 14 },
+  panelTitle: { color: '#f8fafc', fontSize: 16, fontWeight: '700', marginBottom: 10 },
+  panelSub: { color: '#94a3b8', fontSize: 12, marginTop: 8 },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
+  actionChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#111827', borderWidth: 1.5, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, marginBottom: 6 },
+  actionChipText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700', marginLeft: 6 },
+  addonCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#05060b', borderRadius: 12, padding: 12, marginBottom: 8 },
+  addonName: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
+  addonUrl: { color: '#64748b', fontSize: 11 },
+  libRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  input: { backgroundColor: '#05060b', color: '#f8fafc', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
+  errorText: { color: '#fda4af', fontSize: 12, marginTop: 8 },
+  okText: { color: '#4ade80', fontSize: 12, marginTop: 8 },
+  submitBtn: { backgroundColor: '#e11d48', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 12, borderWidth: 1.5, borderColor: 'transparent' },
+  submitBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  toast: { position: 'absolute', bottom: 70, alignSelf: 'center', backgroundColor: '#111827', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  toastText: { color: '#f8fafc', fontSize: 12, fontWeight: '700' },
+  tabBar: { flexDirection: 'row', backgroundColor: '#090c16', paddingVertical: 8 },
+  tabItem: { flex: 1, alignItems: 'center' },
+  tabLabel: { color: '#64748b', fontSize: 10, marginTop: 2 },
+  tabLabelActive: { color: '#f43f5e', fontWeight: '700' },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '88%', backgroundColor: '#0c111e', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, overflow: 'hidden' },
+  sheetBackdropWrap: { height: 125, borderRadius: 14, overflow: 'hidden', marginBottom: 12, backgroundColor: '#05060b' },
+  sheetBackdropScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(5,6,11,0.55)' },
+  detailTopRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
+  detailMiniPoster: { width: 64, height: 92, borderRadius: 10, overflow: 'hidden', marginRight: 12, backgroundColor: '#111827', borderWidth: 1, borderColor: '#e11d4866' },
+  detailGenresLine: { color: '#7dd3fc', fontSize: 11, fontWeight: '600', marginTop: 4 },
+  detailPlot: { color: '#cbd5e1', fontSize: 13, lineHeight: 19 },
+  readMoreText: { color: '#38bdf8', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  genrePill: { backgroundColor: '#111827', borderWidth: 1, borderColor: '#1e293b', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginRight: 8 },
+  genrePillText: { color: '#e2e8f0', fontSize: 11, fontWeight: '700' },
+  detailSectionTitle: { color: '#f8fafc', fontSize: 14, fontWeight: '800', marginBottom: 8 },
+  castCard: { width: 78, alignItems: 'center', marginRight: 12 },
+  castAvatar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  castInitials: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  castName: { color: '#cbd5e1', fontSize: 11, textAlign: 'center', fontWeight: '600' },
+  sheetTitle: { color: '#fff', fontSize: 18, fontWeight: '800', flex: 1, marginRight: 8 },
+  emptyText: { color: '#94a3b8', fontSize: 13, textAlign: 'center', marginVertical: 12 },
+  streamRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#05060b', borderRadius: 10, padding: 12, marginBottom: 8 },
+  streamTitle: { color: '#f8fafc', fontSize: 13, fontWeight: '700' },
+  extIcon: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, borderColor: 'transparent' },
+  onboardingWrap: { flex: 1, backgroundColor: '#05060b', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  onboardingTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 18, textAlign: 'center' },
+  onboardingSub: { color: '#94a3b8', fontSize: 13, marginTop: 8, marginBottom: 24, textAlign: 'center', maxWidth: 460 },
+  onboardingRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16 },
+  modeCard: { width: 220, backgroundColor: '#0c111e', borderRadius: 18, padding: 20, borderWidth: 2, borderColor: '#334155', alignItems: 'center' },
+  modeCardTv: { borderColor: '#0284c7' },
+  modeTitle: { color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 12 },
+  modeDesc: { color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 6 },
+  tvFocusedBase: {
+    borderColor: '#38bdf8',
+    borderWidth: 2.5,
+    backgroundColor: '#132038',
+    transform: [{ scale: 1.03 }],
+    zIndex: 10,
   },
 });
