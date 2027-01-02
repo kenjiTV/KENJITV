@@ -11,9 +11,8 @@ import {
 function getSafeViewManagerConfig(name) {
   if (Platform.OS !== 'android') return null;
   try {
-    const cfg = UIManager.getViewManagerConfig?.(name);
-    if (!cfg || typeof cfg !== 'object') return null;
-    return cfg;
+    const cfg = UIManager?.getViewManagerConfig?.(name);
+    return cfg && typeof cfg === 'object' ? cfg : null;
   } catch {
     return null;
   }
@@ -66,29 +65,18 @@ export function CoilPosterImage({ uri, style, resizeMode = 'cover', onError }) {
 
 export const Media3PlayerView = HAS_NATIVE_MEDIA3 ? NativeMedia3Player : null;
 
-function resolveCommandId(config, commandName) {
-  const commands = config?.Commands;
-  if (commands && typeof commands === 'object' && commandName in commands) {
-    return commands[commandName];
-  }
-  return commandName;
-}
-
 function dispatchNativeCommand(ref, config, commandName, args) {
   if (!HAS_NATIVE_MEDIA3 || !ref?.current) return;
   try {
     const tag = findNodeHandle(ref.current);
     if (!tag) return;
-    const cmd = resolveCommandId(config, commandName);
+    const cmd = config?.Commands && commandName in config.Commands ? config.Commands[commandName] : commandName;
     dispatchViewManagerCommand(tag, cmd, args);
-  } catch {
-    // Evita que un comando tardío tumbe el hilo JS/UI al cerrar el reproductor
-  }
+  } catch {}
 }
 
 export function seekMedia3(ref, positionMs) {
-  const safeMs = Math.max(0, Number(positionMs) || 0);
-  dispatchNativeCommand(ref, media3Config, 'seekTo', [safeMs]);
+  dispatchNativeCommand(ref, media3Config, 'seekTo', [Math.max(0, Number(positionMs) || 0)]);
 }
 
 export function setMedia3Volume(ref, gain, muted = false) {
