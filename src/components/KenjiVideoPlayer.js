@@ -428,6 +428,8 @@ export default function KenjiVideoPlayer({
             sourceUrl={playableUri}
             paused={paused}
             speed={SPEED_MODES[speedIdx]}
+            muted={muted || volumePct === 0}
+            resizeMode={ASPECT_MODES[aspectIdx]}
             onMedia3State={(ev) => {
               const nativeEv = ev?.nativeEvent || {};
               if (nativeEv.error) { handleNativeError(nativeEv.error); return; }
