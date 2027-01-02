@@ -953,7 +953,21 @@ export default function App() {
       setPlayerStream(stream);
       setSelectedItem(null);
       if (safeItem.id) {
-        setHistory((prev) => [{ id: safeItem.id, title: safeItem.title, poster: safeItem.poster || '', color: safeItem.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: 0.25 }, ...prev.filter((h) => h.id !== safeItem.id)].slice(0, lowEndMode ? 4 : 10));
+        setHistory((prev) => {
+          const existing = prev.find((h) => h.id === safeItem.id);
+          return [
+            {
+              id: safeItem.id,
+              title: safeItem.title,
+              poster: safeItem.poster || existing?.poster || '',
+              color: safeItem.color || existing?.color || '#1e293b',
+              streamLabel: stream?.label || existing?.streamLabel || 'Stream',
+              progress: existing?.progress || 0.1,
+              positionSec: existing?.positionSec || 0,
+            },
+            ...prev.filter((h) => h.id !== safeItem.id),
+          ].slice(0, lowEndMode ? 4 : 10);
+        });
       }
     },
     [selectedItem, resolvedStreams, lowEndMode, showToast, openStreamUrl]
@@ -1083,9 +1097,26 @@ export default function App() {
     });
   }, [showToast]);
 
-  const recordHistory = (item, stream, nextProgress = 0.25) => {
+  const recordHistory = (item, stream, progressOrMeta = 0.25) => {
     if (!item?.id) return;
-    setHistory((prev) => [{ id: item.id, title: item.title, poster: item.poster || '', color: item.color || '#1e293b', streamLabel: stream?.label || 'Stream', progress: nextProgress }, ...prev.filter((h) => h.id !== item.id)].slice(0, lowEndMode ? 4 : 10));
+    const metaObj = typeof progressOrMeta === 'object' && progressOrMeta !== null ? progressOrMeta : null;
+    const nextProgress = metaObj ? Number(metaObj.progress) || 0.25 : Number(progressOrMeta) || 0.25;
+    const positionSec = metaObj ? Number(metaObj.positionSec) || 0 : 0;
+    setHistory((prev) => {
+      const existing = prev.find((h) => h.id === item.id);
+      return [
+        {
+          id: item.id,
+          title: item.title,
+          poster: item.poster || existing?.poster || '',
+          color: item.color || existing?.color || '#1e293b',
+          streamLabel: stream?.label || existing?.streamLabel || 'Stream',
+          progress: nextProgress,
+          positionSec: positionSec || existing?.positionSec || 0,
+        },
+        ...prev.filter((h) => h.id !== item.id),
+      ].slice(0, lowEndMode ? 4 : 10);
+    });
   };
 
   const handleInstallAddon = async () => {
@@ -1244,6 +1275,9 @@ export default function App() {
               <FlatList horizontal data={history} keyExtractor={(h) => h.id} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item: h }) => (
                 <TvFocusable style={styles.historyCard} onPress={() => { const found = combinedCatalog.find((c) => c.id === h.id); if (found) openItemModal(found); }}>
                   <View style={[styles.historyThumb, { backgroundColor: h.color || '#1e293b' }]}>{h.poster && !lowEndMode ? <CoilPosterImage uri={h.poster} style={styles.fillImg} resizeMode="cover" /> : null}</View>
+                  <View style={styles.historyBarBg}>
+                    <View style={[styles.historyBarFill, { width: `${Math.round((Number(h.progress) || 0.1) * 100)}%` }]} />
+                  </View>
                   <Text style={styles.cardTitle} numberOfLines={1}>{h.title}</Text>
                 </TvFocusable>
               )} />
@@ -1255,7 +1289,7 @@ export default function App() {
           </View>
           <View style={styles.railSection}>
             <Text style={styles.railTitle}>Series ({seriesList.length})</Text>
-            <FlatList horizontal data={seriesList} keyExtractor={(item) => item.id} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item }) => <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />} />
+            <FlatList horizontal data={seriesList.slice(0, lowEndMode ? 15 : 40)} keyExtractor={(item) => item.id} showsHorizontalScrollIndicator={false} removeClippedSubviews={!isTvMode} renderItem={({ item }) => <PosterCard item={item} compact isTvMode={isTvMode} lowEndMode={lowEndMode} inLib={libraryIds.includes(item.id)} onPress={openItemModal} onToggleLib={toggleLibrary} />} />
           </View>
         </ScrollView>
       )}
@@ -1323,7 +1357,7 @@ export default function App() {
           </View>
           <View style={styles.panel}>
             <KenjiLogo />
-            <Text style={styles.panelSub}>KenjiTV 1.21.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
+            <Text style={styles.panelSub}>KenjiTV 1.22.0 • {moviesList.length} pelis • {seriesList.length} series • {liveList.length} TV</Text>
             <View style={styles.rowWrap}>
               <TvFocusable style={styles.actionChip} onPress={() => syncCatalogAddons(true, false)}><Ionicons name="sync" size={14} color="#38bdf8" /><Text style={styles.actionChipText}>Sync todo</Text></TvFocusable>
               <TvFocusable style={styles.actionChip} onPress={resetAddons}><Ionicons name="refresh" size={14} color="#e2e8f0" /><Text style={styles.actionChipText}>Restaurar</Text></TvFocusable>
@@ -1528,6 +1562,8 @@ export default function App() {
               episodeLabel={playerKind === 'series' ? `S${season}:E${episode}` : ''}
               bridgeUrl={bridgeUrl}
               subtitles={resolvedSubtitles}
+              initialPositionSec={history.find((h) => h.id === playerItemSnapshot?.id)?.positionSec || 0}
+              autoFailoverEnabled={!lowEndMode}
               onSwitchStream={(nextStream) => setPlayerStream(nextStream)}
               onClose={closePlayer}
               onExternalOpen={openStreamUrl}
@@ -1616,6 +1652,8 @@ const styles = StyleSheet.create({
   cardMeta: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
   historyCard: { width: 150, backgroundColor: '#0c111e', borderRadius: 12, padding: 6, marginRight: 10, borderWidth: 1.5, borderColor: 'transparent' },
   historyThumb: { height: 84, borderRadius: 8, overflow: 'hidden', marginBottom: 6 },
+  historyBarBg: { height: 3, backgroundColor: '#1e293b', borderRadius: 2, overflow: 'hidden', marginBottom: 4 },
+  historyBarFill: { height: 3, backgroundColor: '#e11d48' },
   panel: { backgroundColor: '#0c111e', borderRadius: 14, padding: 16, marginBottom: 14 },
   panelTitle: { color: '#f8fafc', fontSize: 16, fontWeight: '700', marginBottom: 10 },
   panelSub: { color: '#94a3b8', fontSize: 12, marginTop: 8 },
