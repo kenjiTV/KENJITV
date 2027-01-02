@@ -48,6 +48,10 @@ function getRiskyCodecLabel(stream, uri) {
   return '';
 }
 
+function getStreamKey(s) {
+  return String(s?.id || s?.url || s?.magnetUrl || '');
+}
+
 function ExpoVideoStage({
   uri,
   paused,
@@ -56,11 +60,13 @@ function ExpoVideoStage({
   volumePct,
   contentFit,
   startAtSec = 0,
+  seekRequest,
   onMeta,
   onError,
 }) {
   const safeUri = uri || SAFE_FALLBACK_MEDIA;
   const didSeekInitialRef = useRef(false);
+  const lastSeekSeqRef = useRef(0);
 
   const player = useVideoPlayer(safeUri, (p) => {
     try {
@@ -124,6 +130,15 @@ function ExpoVideoStage({
     } catch {}
   }, [player, uri, paused, speed, muted, volumePct]);
 
+  useEffect(() => {
+    if (!player || !seekRequest || seekRequest.seq === lastSeekSeqRef.current) return;
+    lastSeekSeqRef.current = seekRequest.seq;
+    try {
+      if (typeof player.seekTo === 'function') player.seekTo(seekRequest.sec);
+      else player.currentTime = seekRequest.sec;
+    } catch {}
+  }, [player, seekRequest]);
+
   return (
     <VideoView
       player={player}
@@ -138,13 +153,17 @@ function ExpoVideoStage({
 export default function KenjiVideoPlayer({
   stream,
   streamQueue = [],
+  deadStreamIds = [],
   title,
   episodeLabel = '',
   addonBadge = '',
+  hasNextEpisode = false,
   bridgeUrl,
   subtitles = [],
   initialPositionSec = 0,
   autoFailoverEnabled = true,
+  onMarkStreamDead,
+  onNextEpisode,
   onClose,
   onExternalOpen,
   onCopyMagnet,
@@ -171,6 +190,7 @@ export default function KenjiVideoPlayer({
   const [locked, setLocked] = useState(false);
   const [paused, setPaused] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [seekRequest, setSeekRequest] = useState(null);
   const [nativeError, setNativeError] = useState('');
   const [playerState, setPlayerState] = useState(directUrl ? 'Cargando...' : 'Enlace P2P');
   const [failoverCountdown, setFailoverCountdown] = useState(0);
@@ -184,18 +204,23 @@ export default function KenjiVideoPlayer({
   const [activeDrawer, setActiveDrawer] = useState(null);
   const [selectedSub, setSelectedSub] = useState(null);
 
+  const deadSet = useMemo(() => new Set(deadStreamIds || []), [deadStreamIds]);
+
   const currentQueueIdx = useMemo(() => {
     if (!Array.isArray(streamQueue) || streamQueue.length === 0) return -1;
-    const found = streamQueue.findIndex(
-      (s) => s?.id === stream?.id || (s?.url && s.url === stream?.url)
-    );
+    const key = getStreamKey(stream);
+    const found = streamQueue.findIndex((s) => getStreamKey(s) === key);
     return found >= 0 ? found : 0;
   }, [streamQueue, stream]);
 
   const nextStream = useMemo(() => {
     if (!Array.isArray(streamQueue) || streamQueue.length <= 1 || currentQueueIdx < 0) return null;
-    return streamQueue[(currentQueueIdx + 1) % streamQueue.length];
-  }, [streamQueue, currentQueueIdx]);
+    for (let offset = 1; offset < streamQueue.length; offset += 1) {
+      const candidate = streamQueue[(currentQueueIdx + offset) % streamQueue.length];
+      if (!deadSet.has(getStreamKey(candidate))) return candidate;
+    }
+    return null;
+  }, [streamQueue, currentQueueIdx, deadSet]);
 
   const clearFailoverTimer = useCallback(() => {
     if (failoverTimerRef.current) {
@@ -251,6 +276,8 @@ export default function KenjiVideoPlayer({
   const handleNativeError = useCallback(
     (msg) => {
       if (!mountedRef.current) return;
+      const key = getStreamKey(stream);
+      if (key) onMarkStreamDead?.(key);
       setNativeError(String(msg || 'No se pudo decodificar este stream'));
       setPlayerState('Error de stream');
       setPaused(true);
@@ -274,13 +301,14 @@ export default function KenjiVideoPlayer({
         }, 1000);
       }
     },
-    [autoFailoverEnabled, nextStream, clearFailoverTimer, onSwitchStream]
+    [stream, onMarkStreamDead, autoFailoverEnabled, nextStream, clearFailoverTimer, onSwitchStream]
   );
 
   const togglePlay = () => { if (!nativeError) setPaused((p) => !p); };
   const seekBy = (deltaSec) => {
-    const next = Math.max(0, Math.min(duration || 0, currentTime + deltaSec));
+    const next = Math.max(0, duration > 0 ? Math.min(duration, currentTime + deltaSec) : currentTime + deltaSec);
     setCurrentTime(next);
+    setSeekRequest((prev) => ({ seq: (prev?.seq || 0) + 1, sec: next }));
     if (HAS_NATIVE_MEDIA3) {
       try { seekMedia3(media3Ref, next * 1000); } catch {}
     }
@@ -310,7 +338,7 @@ export default function KenjiVideoPlayer({
     () => (!duration || duration <= 0 ? '-00:00' : `-${formatClock(Math.max(0, duration - currentTime))}`),
     [duration, currentTime]
   );
-  const barWidth = Dimensions.get('window').width - 140;
+  const barWidth = Math.max(80, Dimensions.get('window').width - 150);
 
   if (!playableUri) {
     return (
@@ -421,12 +449,17 @@ export default function KenjiVideoPlayer({
             volumePct={volumePct}
             contentFit={ASPECT_MODES[aspectIdx]}
             startAtSec={Number(initialPositionSec) || 0}
+            seekRequest={seekRequest}
             onMeta={handleExpoMeta}
             onError={handleNativeError}
           />
         )}
 
-        <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => { setActiveDrawer(null); setHudVisible((v) => !v); }} />
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.tapBackdrop}
+          onPress={() => { setActiveDrawer(null); setHudVisible((v) => !v); }}
+        />
 
         {hudVisible && (
           <TouchableOpacity activeOpacity={1} style={styles.lockFloat} onPress={() => setLocked((l) => !l)}>
@@ -448,9 +481,14 @@ export default function KenjiVideoPlayer({
                 </Text>
               </View>
               <View style={styles.topActions}>
+                {hasNextEpisode && (
+                  <TouchableOpacity style={styles.circleBtn} onPress={() => onNextEpisode?.()}>
+                    <Ionicons name="play-skip-forward-circle-outline" size={20} color="#4ade80" />
+                  </TouchableOpacity>
+                )}
                 {nextStream && (
                   <TouchableOpacity style={styles.circleBtn} onPress={() => onSwitchStream?.(nextStream)}>
-                    <Ionicons name="play-skip-forward" size={18} color="#38bdf8" />
+                    <Ionicons name="swap-horizontal" size={18} color="#38bdf8" />
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={styles.circleBtn} onPress={() => onExternalOpen?.({ ...stream, url: playableUri })}>
@@ -516,6 +554,7 @@ const styles = StyleSheet.create({
   player: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1, width: '100%', backgroundColor: '#000', justifyContent: 'center' },
   fill: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  tapBackdrop: { ...StyleSheet.absoluteFillObject, zIndex: 2 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#090c16' },
   topOverlay: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, backgroundColor: 'rgba(0,0,0,0.68)', zIndex: 5 },
   titleBlock: { flex: 1, marginHorizontal: 10 },
