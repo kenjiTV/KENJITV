@@ -1109,6 +1109,27 @@ function KenjiTvApp() {
 
   const libraryItems = useMemo(() => combinedCatalog.filter((i) => libraryIds.includes(i.id)), [combinedCatalog, libraryIds]);
 
+  const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
+  const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
+  const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
+  const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
+
+  const nextEpisodeInfo = useMemo(() => {
+    if (playerKind !== 'series') return null;
+    const list = episodesBySeason[season] || [];
+    const idx = list.findIndex((ep) => ep.episode === episode);
+    if (idx >= 0 && idx + 1 < list.length) {
+      return { season, episode: list[idx + 1].episode };
+    }
+    const sIdx = seriesSeasons.indexOf(season);
+    if (sIdx >= 0 && sIdx + 1 < seriesSeasons.length) {
+      const nextS = seriesSeasons[sIdx + 1];
+      const firstEp = episodesBySeason[nextS]?.[0]?.episode || 1;
+      return { season: nextS, episode: firstEp };
+    }
+    return null;
+  }, [playerKind, episodesBySeason, season, episode, seriesSeasons]);
+
   const toggleAddon = (id) => setAddons((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
   const removeAddon = (id) => { setAddons((prev) => prev.filter((a) => a.id !== id)); showToast('Addon eliminado'); };
   const toggleM3u = (id) => setM3uPlaylists((prev) => prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)));
@@ -1314,26 +1335,8 @@ function KenjiTvApp() {
 
   const numCols = isTvMode ? 4 : 2;
   const gridKey = `${isTvMode ? 'tv' : 'ph'}-${lowEndMode ? 'low' : 'std'}-${numCols}`;
-  const selectedKind = selectedItem ? getItemKind(selectedItem) : 'movie';
-  const playerKind = playerItemSnapshot ? getItemKind(playerItemSnapshot) : 'movie';
   const activeMovieGenres = movieMeta?.genres || [normalizeGenreLabel(selectedItem || {})];
   const activeCast = (movieMeta?.cast || []).slice(0, lowEndMode ? 4 : 8);
-
-  const nextEpisodeInfo = useMemo(() => {
-    if (playerKind !== 'series') return null;
-    const list = episodesBySeason[season] || [];
-    const idx = list.findIndex((ep) => ep.episode === episode);
-    if (idx >= 0 && idx + 1 < list.length) {
-      return { season, episode: list[idx + 1].episode };
-    }
-    const sIdx = seriesSeasons.indexOf(season);
-    if (sIdx >= 0 && sIdx + 1 < seriesSeasons.length) {
-      const nextS = seriesSeasons[sIdx + 1];
-      const firstEp = episodesBySeason[nextS]?.[0]?.episode || 1;
-      return { season: nextS, episode: firstEp };
-    }
-    return null;
-  }, [playerKind, episodesBySeason, season, episode, seriesSeasons]);
 
   const closePlayer = () => {
     setPlayerStream(null);
